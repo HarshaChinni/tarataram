@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:tarataram/core/models.dart';
@@ -41,6 +42,7 @@ Future<pw.Widget> _line(
           (color.green * 255).round(),
           (color.blue * 255).round(),
         ),
+        fontFamily: 'Noto Sans',
         fontFamilyFallback: const ['Noto Sans Telugu'],
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
         fontSize: size,
@@ -111,6 +113,14 @@ Future<Uint8List> buildKeepsake(
   final document = pw.Document(
     title: 'tarataram family cookbook',
     author: 'tarataram',
+    theme: pw.ThemeData.withFont(
+      base: pw.Font.ttf(
+        await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'),
+      ),
+      bold: pw.Font.ttf(
+        await rootBundle.load('assets/fonts/NotoSans-Bold.ttf'),
+      ),
+    ),
   );
   final wordmark = await _line('తరతరం', size: 26, accent: true, bold: true);
   final ingredientHeader = await _line(
@@ -158,7 +168,8 @@ Future<Uint8List> buildKeepsake(
         (item) => item.role == role,
       )) {
         final quantity = [
-          if (item.amount != null) item.amount,
+          if (item.amount case final amount?)
+            amount == amount.roundToDouble() ? amount.toInt() : amount,
           item.unit,
         ].where((part) => part.toString().isNotEmpty).join(' ');
         final names = [

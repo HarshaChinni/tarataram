@@ -85,6 +85,10 @@ void main() {
         final font = FontLoader('Noto Sans Telugu')
           ..addFont(rootBundle.load('assets/fonts/NotoSansTelugu.ttf'));
         await font.load();
+        final latin = FontLoader('Noto Sans')
+          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
+        await latin.load();
         final bytes = await buildKeepsake(CookbookStore.memory().recipes);
         expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
         expect(bytes.length, greaterThan(10 * 1024));
