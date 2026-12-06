@@ -1,6 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tarataram/core/models.dart';
@@ -137,7 +139,7 @@ Future<void> pickSnapshot(BuildContext context, CookbookStore store) async {
       allowedExtensions: const ['tarataram'],
     );
     if (file == null || !context.mounted) return;
-    if ((await file.length() ?? 0) > maxSnapshotBytes) {
+    if ((file.lengthSync() ?? 0) > maxSnapshotBytes) {
       _message(context, 'This snapshot is too large.', 'ఈ ఫైల్ చాలా పెద్దది.');
       return;
     }
@@ -155,8 +157,9 @@ Future<void> pickSnapshot(BuildContext context, CookbookStore store) async {
       }
       content.add(chunk);
     }
-    if (context.mounted)
+    if (context.mounted) {
       await importSnapshot(context, store, content.takeBytes());
+    }
   } catch (_) {
     if (context.mounted) {
       _message(context, 'Could not open this file.', 'ఈ ఫైల్‌ను తెరవలేకపోయాం.');

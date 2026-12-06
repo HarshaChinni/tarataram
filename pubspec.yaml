@@ -16,6 +16,9 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   html: ^0.15.7
   image_picker: ^1.2.4
+  material_ui: ^1.12.0
+  offline_dictation:
+    path: packages/offline_dictation
   path_provider: ^2.1.6
   pdf: ^3.13.1
   printing: ^5.15.1
