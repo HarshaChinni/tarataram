@@ -454,38 +454,45 @@ class _CapturePageState extends State<CapturePage> {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error case final error?) ...[
-              Semantics(
-                liveRegion: true,
-                child: Text(error, style: TextStyle(color: colors.error)),
-              ),
-              const SizedBox(height: 8),
-            ],
-            ValueListenableBuilder(
-              valueListenable: input,
-              builder: (context, value, _) => FilledButton.icon(
-                onPressed: _busy || value.text.trim().isEmpty ? null : _review,
-                icon: _busy
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.arrow_forward_rounded),
-                label: Text(
-                  modeIsWeb
-                      ? _t('Import and review', 'దిగుమతి చేసి పరిశీలించండి')
-                      : _t('Review draft', 'ముసాయిదా పరిశీలించండి'),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error case final error?) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(error, style: TextStyle(color: colors.error)),
+                ),
+                const SizedBox(height: 8),
+              ],
+              ValueListenableBuilder(
+                valueListenable: input,
+                builder: (context, value, _) => FilledButton.icon(
+                  onPressed: _busy || value.text.trim().isEmpty
+                      ? null
+                      : _review,
+                  icon: _busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.arrow_forward_rounded),
+                  label: Text(
+                    modeIsWeb
+                        ? _t('Import and review', 'దిగుమతి చేసి పరిశీలించండి')
+                        : _t('Review draft', 'ముసాయిదా పరిశీలించండి'),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
