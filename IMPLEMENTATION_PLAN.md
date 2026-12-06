@@ -28,7 +28,7 @@ Run formatting, analysis, domain and widget tests, and the integrated signature 
 
 ## Integration review
 
-The local `codex/integration` branch carries the feature merge commits and integrated checks. `main` is at the product-vision commit pending iPhone Simulator verification. The weekly shopping-list prototype lives on `codex/improvement-shopping-list` for separate review.
+The local `codex/integration` branch carries the feature merge commits and integrated checks. `main` is at the product-vision commit pending remaining mobile verification. The weekly shopping-list prototype lives on `codex/improvement-shopping-list` for separate review.
 
 ### Flutter and web
 
@@ -44,6 +44,8 @@ The local `codex/integration` branch carries the feature merge commits and integ
 
 ### iPhone Simulator and remaining device checks
 
-- The iOS runner and plugin Swift sources passed a syntax check. The app could not build or launch on iOS because the Mac has Command Line Tools without full Xcode or an iOS simulator runtime. The App Store requires Apple Account sign-in to continue.
+- Built and launched the app on an iPhone 18 Pro simulator with iOS 27.2. The initial cookbook and four recipes rendered successfully. Broader iOS device-flow verification remains open.
 - Physical microphone and camera permissions, installed speech-language models, and cross-phone AirDrop or WhatsApp handoff remain to be exercised. Photo OCR uses the bundled Latin-script recognizer.
 - Rex ran the environment setup, builds, and verification. Codex worked in separate worktrees. Claude Code is installed through its npm launcher and needs sign-in for a review pass.
+
+- Android scroll-boundary behavior was checked across Cookbook, Planner, and More. The emulator recorded, saved, and played a WAV memory in a device test. Physical microphone sound quality still needs checking.
