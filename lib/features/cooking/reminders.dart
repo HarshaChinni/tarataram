@@ -17,6 +17,8 @@ List<String> extractReminders(String note) {
 bool _isActionable(String text) {
   return _instruction.hasMatch(text) ||
       _adjustment.hasMatch(text) ||
+      _standalone.hasMatch(text) ||
+      _experiment.hasMatch(text) ||
       (_future.hasMatch(text) && _cookingVerb.hasMatch(text)) ||
       _teluguInstruction.hasMatch(text);
 }
@@ -27,7 +29,7 @@ final _ending = RegExp(r'[.!?।]+$');
 const _verbs =
     r'add|adjust|avoid|bake|blend|boil|chill|chop|cool|cook|cover|crush|'
     r'cut|decrease|dilute|discard|double|drain|dry|ferment|finish|'
-    r'flip|fry|garnish|grind|halve|heat|increase|knead|leave|lower|'
+    r'flip|fry|garnish|grind|halve|heat|increase|keep|knead|leave|let|lower|'
     r'marinate|mash|measure|mix|omit|peel|pour|preheat|press|raise|'
     r'reduce|remove|replace|rest|rinse|roast|sauté|saute|season|'
     r'serve|simmer|skip|slice|soak|steam|stir|strain|substitute|'
@@ -44,6 +46,18 @@ final _instruction = RegExp(
 final _adjustment = RegExp(
   r'^(?:(?:a little|slightly|much)\s+)?(?:more|less|fewer|extra)\s+\w'
   r'|\bneeds?\s+(?:a little\s+)?(?:more|less|fewer|extra)\s+\w',
+  caseSensitive: false,
+);
+
+final _standalone = RegExp(
+  r"^(?:(?:never|do not|don['’]t)\s+)?"
+  r"(?:overmix|overcook|undercook|stir|whisk|simmer|strain|rinse)\s*[.!?।]*$",
+  caseSensitive: false,
+);
+final _experiment = RegExp(
+  r'^(?:maybe\s+)?try\s+(?:adding|baking|boiling|cooking|cutting|'
+  r'frying|grinding|mixing|reducing|roasting|simmering|soaking|'
+  r'steaming|stirring|using)\s+\S',
   caseSensitive: false,
 );
 

@@ -275,7 +275,14 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
                 child: ExpansionTile(
                   key: const ValueKey('gurtunda-banner'),
                   leading: const Icon(Icons.tips_and_updates_outlined),
-                  title: const Text('గుర్తుందా?'),
+                  title: Text(
+                    'గుర్తుందా?',
+                    semanticsLabel: tr(
+                      context,
+                      'Do you remember?',
+                      'గుర్తుందా?',
+                    ),
+                  ),
                   subtitle: Text(
                     tr(
                       context,
@@ -367,11 +374,10 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
           if (pending.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
+              child: Material(
+                color: theme.colorScheme.tertiaryContainer,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -379,6 +385,11 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: Text(
                         'గుర్తుందా?',
+                        semanticsLabel: tr(
+                          context,
+                          'Do you remember?',
+                          'గుర్తుందా?',
+                        ),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: theme.colorScheme.onTertiaryContainer,
                         ),
@@ -461,6 +472,11 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
     );
   }
 
+  void _adjustWhistles(int delta) {
+    final value = (_whistles[_stepIndex] ?? 0) + delta;
+    if (value >= 0) setState(() => _whistles[_stepIndex] = value);
+  }
+
   Widget _whistleCard(int target) {
     final count = _whistles[_stepIndex] ?? 0;
     return _toolCard(
@@ -477,9 +493,7 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
       ),
       children: [
         OutlinedButton(
-          onPressed: count == 0
-              ? null
-              : () => setState(() => _whistles[_stepIndex] = count - 1),
+          onPressed: count == 0 ? null : () => _adjustWhistles(-1),
           style: OutlinedButton.styleFrom(minimumSize: const Size(52, 52)),
           child: Icon(
             Icons.remove,
@@ -491,7 +505,7 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
           ),
         ),
         FilledButton.icon(
-          onPressed: () => setState(() => _whistles[_stepIndex] = count + 1),
+          onPressed: () => _adjustWhistles(1),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
           icon: const Icon(Icons.add),
           label: Text(tr(context, 'Whistle', 'విజిల్')),
@@ -523,11 +537,11 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
           label: Text(
             countdown.isRunning
                 ? tr(context, 'Pause', 'ఆపండి')
-                : seconds == countdown.duration.inSeconds
-                ? tr(context, 'Start timer', 'టైమర్ మొదలుపెట్టండి')
+                : countdown.canResume
+                ? tr(context, 'Resume', 'కొనసాగించండి')
                 : seconds == 0
                 ? tr(context, 'Restart timer', 'టైమర్ మళ్లీ మొదలుపెట్టండి')
-                : tr(context, 'Resume', 'కొనసాగించండి'),
+                : tr(context, 'Start timer', 'టైమర్ మొదలుపెట్టండి'),
           ),
         ),
         OutlinedButton(
@@ -585,7 +599,11 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
-        Text('ఎలా ఉంది?', style: theme.textTheme.headlineLarge),
+        Text(
+          'ఎలా ఉంది?',
+          semanticsLabel: tr(context, 'How was it?', 'ఎలా ఉంది?'),
+          style: theme.textTheme.headlineLarge,
+        ),
         const SizedBox(height: 6),
         Text(
           tr(

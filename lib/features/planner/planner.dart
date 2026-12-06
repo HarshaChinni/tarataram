@@ -82,7 +82,7 @@ class _PlannerPageState extends State<PlannerPage> {
 
   List<Widget> _week() {
     final start = mondayOf(_day);
-    final end = calendarDay(start, 6);
+    final end = shiftDay(start, 6);
     final today = calendarDay(DateTime.now());
     final dates = MaterialLocalizations.of(context);
     final theme = Theme.of(context);
@@ -91,7 +91,7 @@ class _PlannerPageState extends State<PlannerPage> {
         children: [
           IconButton(
             tooltip: tr(context, 'Previous week', 'ముందరి వారం'),
-            onPressed: () => setState(() => _day = calendarDay(_day, -7)),
+            onPressed: () => setState(() => _day = shiftDay(_day, -7)),
             icon: const Icon(Icons.chevron_left),
           ),
           Expanded(
@@ -103,7 +103,7 @@ class _PlannerPageState extends State<PlannerPage> {
           ),
           IconButton(
             tooltip: tr(context, 'Next week', 'తర్వాతి వారం'),
-            onPressed: () => setState(() => _day = calendarDay(_day, 7)),
+            onPressed: () => setState(() => _day = shiftDay(_day, 7)),
             icon: const Icon(Icons.chevron_right),
           ),
         ],
@@ -121,7 +121,7 @@ class _PlannerPageState extends State<PlannerPage> {
                   SizedBox(
                     width: cellWidth,
                     child: _dayButton(
-                      calendarDay(start, offset),
+                      shiftDay(start, offset),
                       today: today,
                       dates: dates,
                     ),

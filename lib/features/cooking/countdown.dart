@@ -8,6 +8,8 @@ class CookCountdown {
   DateTime? _deadline;
 
   bool get isRunning => _deadline != null;
+  bool get canResume =>
+      !isRunning && _remaining > Duration.zero && _remaining < duration;
 
   Duration remainingAt(DateTime now) {
     final remaining = _deadline?.difference(now) ?? _remaining;
