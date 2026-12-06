@@ -10,11 +10,19 @@ import 'seeds.dart';
 enum ImportDecision { keep, replace, duplicate }
 
 class RecipeImport {
-  const RecipeImport(this.recipe, this.decision, {this.existingId});
+  const RecipeImport(
+    this.recipe,
+    this.decision, {
+    this.existingId,
+    this.sessions = const [],
+    this.activity = const [],
+  });
 
   final Recipe recipe;
   final ImportDecision decision;
   final String? existingId;
+  final List<CookSession> sessions;
+  final List<RecipeActivity> activity;
 }
 
 class _Vault {
@@ -42,8 +50,9 @@ class _Vault {
   );
 
   factory _Vault.fromJson(Json json) {
-    if (json['version'] != 1)
+    if (json['version'] != 1) {
       throw const FormatException('Unknown vault version');
+    }
     List<T> rows<T>(String key, T Function(Json) read) =>
         (json[key] as List? ?? const [])
             .map((row) => read(row as Json))
@@ -124,9 +133,11 @@ class CookbookStore extends ChangeNotifier {
 
   Recipe? recipeById(String id) => _findRecipe(_vault, id);
   List<CookSession> sessionsFor(String id) =>
-      _vault.sessions.reversed.where((item) => item.recipeId == id).toList();
+      _vault.sessions.where((item) => item.recipeId == id).toList()
+        ..sort((a, b) => b.cookedAt.compareTo(a.cookedAt));
   List<RecipeActivity> activityFor(String id) =>
-      _vault.activities.reversed.where((item) => item.recipeId == id).toList();
+      _vault.activities.where((item) => item.recipeId == id).toList()
+        ..sort((a, b) => b.at.compareTo(a.at));
   List<String> remindersFor(String id) =>
       sessionsFor(id)
           .where((session) => session.reminders.isNotEmpty)
@@ -231,8 +242,9 @@ class CookbookStore extends ChangeNotifier {
     String note = '',
     List<String> reminders = const [],
   }) => _change((vault) {
-    if (_findRecipe(vault, recipeId) == null)
+    if (_findRecipe(vault, recipeId) == null) {
       throw StateError('Recipe missing.');
+    }
     if (rating != null && (rating < 1 || rating > 5)) {
       throw RangeError.range(rating, 1, 5, 'rating');
     }
@@ -264,8 +276,9 @@ class CookbookStore extends ChangeNotifier {
 
   Future<void> scheduleMeal(String recipeId, DateTime day, MealSlot slot) =>
       _change((vault) {
-        if (_findRecipe(vault, recipeId) == null)
+        if (_findRecipe(vault, recipeId) == null) {
           throw StateError('Recipe missing.');
+        }
         final date = calendarDay(day);
         if (vault.meals.any(
           (entry) =>
@@ -384,19 +397,59 @@ class CookbookStore extends ChangeNotifier {
         throw StateError('A recipe changed during import.');
       }
       if (index != -1 && choice.decision == ImportDecision.keep) continue;
+      final String id;
       if (index != -1 && choice.decision == ImportDecision.replace) {
-        final id = vault.recipes[index].id;
+        id = vault.recipes[index].id;
         vault.recipes[index] = recipe.copyWith(id: id);
-        _log(vault, id, 'imported');
       } else {
-        final id =
+        id =
             _findRecipe(vault, recipe.id) == null &&
                 choice.decision != ImportDecision.duplicate
             ? recipe.id
             : newId();
         vault.recipes.add(recipe.copyWith(id: id));
-        _log(vault, id, 'imported');
       }
+      final existingSessions = vault.sessions
+          .where((item) => item.recipeId == id)
+          .map((item) => item.id)
+          .toSet();
+      for (final session in choice.sessions.reversed) {
+        if (!existingSessions.add(session.id)) continue;
+        vault.sessions.add(
+          CookSession(
+            id: session.id,
+            recipeId: id,
+            cookedAt: session.cookedAt,
+            cookName: session.cookName,
+            rating: session.rating,
+            mood: session.mood,
+            note: session.note,
+            reminders: List.unmodifiable(session.reminders),
+          ),
+        );
+      }
+      final existingActivities = vault.activities
+          .where((item) => item.recipeId == id)
+          .map((item) => (item.action, item.cookName, item.at))
+          .toSet();
+      for (final activity in choice.activity.reversed) {
+        if (!existingActivities.add((
+          activity.action,
+          activity.cookName,
+          activity.at,
+        ))) {
+          continue;
+        }
+        vault.activities.add(
+          RecipeActivity(
+            recipeId: id,
+            action: activity.action,
+            at: activity.at,
+            cookName: activity.cookName,
+          ),
+        );
+      }
+      _log(vault, id, 'imported');
       imported++;
     }
     return imported;

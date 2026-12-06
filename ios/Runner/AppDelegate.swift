@@ -3,14 +3,70 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  override func application(
-    _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
-  ) -> Bool {
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    SnapshotInbox.shared.connect(engineBridge.applicationRegistrar.messenger())
+  }
+}
+
+final class SnapshotInbox {
+  static let shared = SnapshotInbox()
+  private static let maxBytes = 24 * 1024 * 1024
+  private var channel: FlutterMethodChannel?
+  private var pending: [URL] = []
+
+  func connect(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "tarataram/snapshot_inbox", binaryMessenger: messenger)
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "next" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let self, !self.pending.isEmpty else {
+        result(nil)
+        return
+      }
+      let url = self.pending.removeFirst()
+      DispatchQueue.global(qos: .userInitiated).async {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        do {
+          var data: Data?
+          var coordinationError: NSError?
+          var readError: Error?
+          NSFileCoordinator().coordinate(readingItemAt: url, options: [],
+            error: &coordinationError) { readableURL in
+              do {
+                let file = try FileHandle(forReadingFrom: readableURL)
+                defer { try? file.close() }
+                data = try file.read(upToCount: Self.maxBytes + 1)
+              } catch {
+                readError = error
+              }
+            }
+          if let coordinationError { throw coordinationError }
+          if let readError { throw readError }
+          guard let data, !data.isEmpty, data.count <= Self.maxBytes else {
+            throw NSError(domain: "tarataram.snapshot", code: 1)
+          }
+          DispatchQueue.main.async { result(FlutterStandardTypedData(bytes: data)) }
+        } catch {
+          DispatchQueue.main.async {
+            result(FlutterError(code: "snapshot_unreadable", message: nil, details: nil))
+          }
+        }
+      }
+    }
+  }
+
+  func receive(_ contexts: Set<UIOpenURLContext>) {
+    for context in contexts {
+      let url = context.url
+      guard url.isFileURL, url.pathExtension.lowercased() == "tarataram",
+        pending.count < 16, !pending.contains(url) else { continue }
+      pending.append(url)
+    }
+    if !pending.isEmpty { channel?.invokeMethod("available", arguments: nil) }
   }
 }
