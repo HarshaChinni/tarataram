@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:offline_dictation/offline_dictation.dart';
@@ -28,6 +29,7 @@ class _DictationButtonState extends State<DictationButton>
   String _suffix = '';
   String _expectedText = '';
   bool _stopping = false;
+  bool _recognizedSpeech = false;
 
   OfflineDictation get _dictation => OfflineDictation.instance;
 
@@ -119,8 +121,7 @@ class _DictationButtonState extends State<DictationButton>
     _forgetSession();
     if (!mounted) return;
     setState(() {});
-    if (error != null &&
-        !(error == 'unavailable' && _expectedText != _prefix + _suffix)) {
+    if (error != null && !(error == 'unavailable' && _recognizedSpeech)) {
       _message(error);
     }
   }
@@ -158,12 +159,13 @@ class _DictationButtonState extends State<DictationButton>
     _prefix = value.text.substring(0, start);
     _suffix = value.text.substring(end);
     _expectedText = value.text;
+    _recognizedSpeech = false;
     if (start == end &&
         _prefix.isNotEmpty &&
-        !_prefix.endsWith(RegExp(r'\s'))) {
+        !RegExp(r'\s$').hasMatch(_prefix)) {
       _prefix += ' ';
     }
-    if (_suffix.isNotEmpty && !_suffix.startsWith(RegExp(r'[\s.,;!?]'))) {
+    if (_suffix.isNotEmpty && !RegExp(r'^[\s.,;!?]').hasMatch(_suffix)) {
       _suffix = ' $_suffix';
     }
 
@@ -178,6 +180,7 @@ class _DictationButtonState extends State<DictationButton>
           _cancel();
           return;
         }
+        _recognizedSpeech = true;
         _expectedText = '$_prefix$transcript$_suffix';
         widget.controller.value = TextEditingValue(
           text: _expectedText,
