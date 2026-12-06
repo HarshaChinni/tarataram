@@ -17,7 +17,7 @@ Foundation establishes the shared interfaces before feature branches diverge. Gi
 ## Decisions for the draft
 
 - Seed cooked rice, tomato rice, upma, and perugannam. Use the vision’s Telugu spellings pending household review.
-- Default snapshot exports to recipes without family names, voice files, or cooking and edit history. Let the sender opt into memories and names before export.
+- Default snapshot exports to recipes without family names, voice files, or cooking and edit history. Let the sender opt into memories, names, and cook history before export.
 - “Talk to me later” closes the reflection. Completing a cook can still be visible in activity history.
 - Child mode allows temporary cooking controls and reading or playing memories. Persistent edits, reflections, planning, and import are disabled until an adult returns the app to edit mode.
 - Keep nutrition estimates local and use explicit unknown values. Keep optional account and USDA integrations out of the release scope.
@@ -25,3 +25,25 @@ Foundation establishes the shared interfaces before feature branches diverge. Gi
 ## Verification
 
 Run formatting, analysis, domain and widget tests, and the integrated signature scenario. Verify recipe deduplication, child-mode writes, acknowledgments, whistle and timer controls, meal movement, snapshot conflicts, and Telugu PDF output. Exercise the app at phone width, including keyboard dismissal and larger text. Build and launch on an iOS simulator and run Android checks where the toolchain is available. Record which OS-level steps, especially microphone, camera, file handoff, and cross-device sharing, were verified on a device.
+
+## Integration review
+
+The local `codex/integration` branch carries the feature merge commits and integrated checks. `main` is at the product-vision commit pending iPhone Simulator verification. The weekly shopping-list prototype lives on `codex/improvement-shopping-list` for separate review.
+
+### Flutter and web
+
+- Static analysis and formatting passed. All 33 unit and widget tests passed.
+- The release web build passed. The two cross-feature tests exercised capture through save, and the cook-to-reflection-to-reminder flow.
+- A four-page A4 PDF containing the seed recipes was rendered and visually checked after fixing mixed-script fonts.
+
+### Android emulator
+
+- Built a debug APK and launched it on a Pixel 7 emulator running Android 16 (API 36).
+- Three on-device checks passed covering the Telugu cookbook and cook-mode wake lock, local Latin-script OCR, and WAV playback.
+- An Android `file://` intent and a `content://` intent with read permission both opened the snapshot import confirmation. The test suite exercised Keep, Replace, and Duplicate using the same import store methods.
+
+### iPhone Simulator and remaining device checks
+
+- The iOS runner and plugin Swift sources passed a syntax check. The app could not build or launch on iOS because the Mac has Command Line Tools without full Xcode or an iOS simulator runtime. The App Store requires Apple Account sign-in to continue.
+- Physical microphone and camera permissions, installed speech-language models, and cross-phone AirDrop or WhatsApp handoff remain to be exercised. Photo OCR uses the bundled Latin-script recognizer.
+- Rex ran the environment setup, builds, and verification. Codex worked in separate worktrees. Claude Code is installed through its npm launcher and needs sign-in for a review pass.

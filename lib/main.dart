@@ -218,7 +218,7 @@ class _CookbookShellState extends State<_CookbookShell> {
               onOpen: _open,
               onEdit: _edit,
             ),
-            PlannerPage(store: _store),
+            SafeArea(bottom: false, child: PlannerPage(store: _store)),
             MorePage(store: _store),
           ],
         ),

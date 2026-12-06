@@ -92,12 +92,22 @@ Future<void> importSnapshot(
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(tr(dialog, 'Import recipes?', 'వంటకాలను చేర్చాలా?')),
+        title: Text(
+          tr(
+            dialog,
+            incoming.length == 1 ? 'Import recipe?' : 'Import recipes?',
+            incoming.length == 1 ? 'వంటకాన్ని చేర్చాలా?' : 'వంటకాలను చేర్చాలా?',
+          ),
+        ),
         content: Text(
           tr(
             dialog,
-            'Apply your choices for ${incoming.length} recipes from this snapshot?',
-            'ఈ ఫైల్‌లోని ${incoming.length} వంటకాలకు మీ ఎంపికలను వర్తింపజేయాలా?',
+            incoming.length == 1
+                ? 'Apply this recipe import to your cookbook?'
+                : 'Apply this import of ${incoming.length} recipes to your cookbook?',
+            incoming.length == 1
+                ? 'ఈ వంటకాన్ని మీ వంటల పుస్తకంలో చేర్చాలా?'
+                : 'ఈ ఫైల్‌లోని ${incoming.length} వంటకాలను మీ వంటల పుస్తకంలో చేర్చాలా?',
           ),
         ),
         actions: [
