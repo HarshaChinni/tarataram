@@ -66,5 +66,56 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record family voice memories or dictate a recipe.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Transcribe your words on this device when on-device speech is available.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Photograph a recipe to capture its text.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a recipe photo to capture its text.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>tarataram snapshot</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.tarataram.snapshot</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.tarataram.snapshot</string>
+			<key>UTTypeDescription</key>
+			<string>tarataram snapshot</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tarataram</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/vnd.tarataram.snapshot</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>
