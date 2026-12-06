@@ -78,6 +78,9 @@ class TarataramApp extends StatelessWidget {
     listenable: store,
     builder: (context, _) => MaterialApp(
       title: 'tarataram',
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        overscroll: false,
+      ),
       debugShowCheckedModeBanner: false,
       locale: Locale(store.locale),
       supportedLocales: const [Locale('en'), Locale('te')],
