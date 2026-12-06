@@ -1,0 +1,11 @@
+# Local environment variables and direnv secrets
+.env
+.env.*
+.env-*
+.env~
+.envrc
+.envrc.*
+!/.env.example
+
+# macOS Finder metadata
+.DS_Store
