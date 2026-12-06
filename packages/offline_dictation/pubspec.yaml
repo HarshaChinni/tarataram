@@ -1,0 +1,21 @@
+name: offline_dictation
+description: On-device speech recognition for tarataram on iOS and Android.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.44.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.tarataram.offline_dictation
+        pluginClass: OfflineDictationPlugin
+      ios:
+        pluginClass: OfflineDictationPlugin
