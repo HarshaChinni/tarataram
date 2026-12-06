@@ -1,5 +1,5 @@
 name: tarataram
-description: "A new Flutter project."
+description: A private, local-first bilingual family cookbook.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,7 +9,20 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.1.0
+  flutter_localizations:
+    sdk: flutter
+  audioplayers: ^6.8.1
+  file_picker: ^13.5.0
+  google_mlkit_text_recognition: ^1.0.3
+  html: ^0.15.7
+  image_picker: ^1.2.4
+  path_provider: ^2.1.6
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  record: ^7.2.0
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  wakelock_plus: ^1.8.2
 
 dev_dependencies:
   flutter_test:
@@ -18,3 +31,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Noto Sans Telugu
+      fonts:
+        - asset: assets/fonts/NotoSansTelugu.ttf
