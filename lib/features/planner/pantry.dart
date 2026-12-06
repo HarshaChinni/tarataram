@@ -19,11 +19,11 @@ class PantryMatch {
       requiredCount == 0 ? 1 : (requiredCount - missing.length) / requiredCount;
 }
 
-DateTime calendarDay(DateTime date, [int offset = 0]) =>
+DateTime shiftDay(DateTime date, int offset) =>
     DateTime(date.year, date.month, date.day + offset);
 
 DateTime mondayOf(DateTime date) =>
-    calendarDay(date, DateTime.monday - date.weekday);
+    shiftDay(date, DateTime.monday - date.weekday);
 
 MealSlot mealSlotAt(DateTime now) => switch (now.hour) {
   >= 5 && < 10 => MealSlot.breakfast,
@@ -90,7 +90,7 @@ Map<FoodGroup, int> weekVariety({
   required DateTime week,
 }) {
   final start = mondayOf(week);
-  final end = calendarDay(start, 7);
+  final end = shiftDay(start, 7);
   final byId = {for (final recipe in recipes) recipe.id: recipe};
   final counts = {for (final group in FoodGroup.values) group: 0};
   for (final meal in meals) {
