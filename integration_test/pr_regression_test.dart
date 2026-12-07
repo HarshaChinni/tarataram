@@ -23,6 +23,19 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _waitForRecipeDetail(WidgetTester tester) async {
+  // Saving schedules navigation after the disk write, which can finish after
+  // pumpAndSettle has observed a frame without an animation.
+  final startCooking = find.text('Start cooking');
+  final elapsed = Stopwatch()..start();
+  while (startCooking.evaluate().isEmpty &&
+      elapsed.elapsed < const Duration(seconds: 10)) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(startCooking, findsOneWidget);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -58,6 +71,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Review draft'));
     await _tap(tester, find.text('Save recipe'));
+    await _waitForRecipeDetail(tester);
 
     await _tap(tester, find.text('Start cooking'));
     await _tap(tester, find.text('Start cooking'));
@@ -72,7 +86,7 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Save reflection'));
-    expect(find.text('Start cooking'), findsOneWidget);
+    await _waitForRecipeDetail(tester);
 
     // Drop the widget tree so startup reads the saved vault into a new store.
     await tester.pumpWidget(const SizedBox.shrink());
