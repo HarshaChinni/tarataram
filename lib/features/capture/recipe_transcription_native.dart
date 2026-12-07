@@ -49,7 +49,16 @@ Future<String> transcribe(
 
     final (model, vad) = await _models(onStage);
     onStage?.call(RecipeTranscriptionStage.transcribing);
-    engine = await WhisperEngine.load(model);
+    final isSimulator =
+        Platform.isIOS &&
+        await _audioInput.invokeMethod<bool>('isSimulator') == true;
+    // The simulated Metal device cannot map all of Whisper's model tensors.
+    engine = await WhisperEngine.load(
+      model,
+      config: WhisperConfig(
+        backend: isSimulator ? WhisperBackend.cpu : WhisperBackend.automatic,
+      ),
+    );
     final result = await engine
         .transcribe(
           samples,
