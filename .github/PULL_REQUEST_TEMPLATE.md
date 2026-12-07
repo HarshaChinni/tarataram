@@ -5,6 +5,7 @@
 ## What and impact
 
 <!-- Summarize the change and its effect on users or maintainers. Group related changes by theme. -->
+<!-- For user-facing changes, include a short summary that can be reused in release notes. Flag any action users need to take. See AGENTS.md for the release workflow. -->
 
 ## Validation
 
