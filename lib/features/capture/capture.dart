@@ -8,8 +8,10 @@ import 'package:tarataram/core/models.dart';
 import 'package:tarataram/core/ui.dart';
 
 import 'capture_parser.dart';
-import 'dictation.dart';
+import 'recipe_dictation.dart';
+import 'recipe_transcription.dart';
 import 'recipe_url.dart';
+import 'spoken_recipe_parser.dart';
 
 enum _Mode { manual, voice, photo, web }
 
@@ -27,10 +29,15 @@ class _CapturePageState extends State<CapturePage> {
   final _url = TextEditingController();
   final _picker = ImagePicker();
   _Mode _mode = _Mode.manual;
+  RecipeSpeechLanguage _speechLanguage = RecipeSpeechLanguage.automatic;
   String? _signature;
   String? _id;
   String? _error;
   bool _busy = false;
+  bool _dictating = false;
+  bool _sourceIsSpoken = false;
+
+  bool get _locked => _busy || _dictating;
 
   bool get _hasLocalOcr =>
       !kIsWeb &&
@@ -147,7 +154,20 @@ class _CapturePageState extends State<CapturePage> {
 
   void _clear() {
     (_mode == _Mode.web ? _url : _source).clear();
-    setState(() => _error = null);
+    setState(() {
+      if (_mode != _Mode.web) _sourceIsSpoken = false;
+      _error = null;
+    });
+  }
+
+  void _appendTranscript(String transcript) {
+    final previous = _source.text.trimRight();
+    _source.text = previous.isEmpty ? transcript : '$previous\n\n$transcript';
+    _source.selection = TextSelection.collapsed(offset: _source.text.length);
+    setState(() {
+      _sourceIsSpoken = true;
+      _error = null;
+    });
   }
 
   Future<void> _sample() async {
@@ -187,12 +207,14 @@ class _CapturePageState extends State<CapturePage> {
     setState(() {
       _source.text = _t(captureSample, captureSampleTelugu).trim();
       _source.selection = TextSelection.collapsed(offset: _source.text.length);
+      _sourceIsSpoken = false;
       _error = null;
       if (_mode == _Mode.web) _mode = _Mode.manual;
     });
   }
 
   Future<void> _review() async {
+    if (_locked) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final fromWeb = _mode == _Mode.web;
     final input = (fromWeb ? _url : _source).text.trim();
@@ -203,15 +225,18 @@ class _CapturePageState extends State<CapturePage> {
     try {
       final source = fromWeb ? await loadRecipePage(input) : input;
       if (!mounted) return;
-      final signature = '${fromWeb ? 'url:' : 'text:'}$input';
+      final kind = fromWeb ? 'url' : (_sourceIsSpoken ? 'speech' : 'text');
+      final signature = '$kind:$input';
       if (_signature != signature) {
         _signature = signature;
         _id = newId();
       }
 
-      final draft = fromWeb
-          ? parseRecipePage(source, id: _id!)
-          : parseRecipeText(source, id: _id!);
+      final draft = switch (kind) {
+        'url' => parseRecipePage(source, id: _id!),
+        'speech' => parseSpokenRecipe(source, id: _id!),
+        _ => parseRecipeText(source, id: _id!),
+      };
 
       if (draft.name.isEmpty ||
           draft.ingredients.isEmpty ||
@@ -313,6 +338,37 @@ class _CapturePageState extends State<CapturePage> {
     _Mode.web => Icons.link_rounded,
   };
 
+  Widget _speechLanguagePicker() => InputDecorator(
+    decoration: InputDecoration(
+      labelText: _t('Speech language', 'మాట్లాడే భాష'),
+      enabled: !_locked,
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<RecipeSpeechLanguage>(
+        isDense: true,
+        isExpanded: true,
+        value: _speechLanguage,
+        onChanged: _locked
+            ? null
+            : (value) => setState(() => _speechLanguage = value!),
+        items: [
+          DropdownMenuItem(
+            value: RecipeSpeechLanguage.automatic,
+            child: Text(_t('Auto-detect', 'స్వయంగా గుర్తించండి')),
+          ),
+          DropdownMenuItem(
+            value: RecipeSpeechLanguage.english,
+            child: Text(_t('English', 'ఆంగ్లం')),
+          ),
+          DropdownMenuItem(
+            value: RecipeSpeechLanguage.telugu,
+            child: Text(_t('Telugu', 'తెలుగు')),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -378,9 +434,17 @@ class _CapturePageState extends State<CapturePage> {
             if (_mode == _Mode.voice) ...[
               Text(
                 _t(
-                  'Say the recipe name, then “ingredients” and “steps.” You can edit the words below.',
-                  'వంటకం పేరు చెప్పి, తర్వాత “పదార్థాలు”, “దశలు” చెప్పండి. మాటలను కింద సవరించవచ్చు.',
+                  'Say the recipe name, ingredients, and steps. You can edit the transcript below.',
+                  'వంటకం పేరు, పదార్థాలు, దశలు చెప్పండి. మాటలను కింద సవరించవచ్చు.',
                 ),
+              ),
+              const SizedBox(height: 12),
+              _speechLanguagePicker(),
+              const SizedBox(height: 8),
+              RecipeDictation(
+                language: _speechLanguage,
+                onTranscript: _appendTranscript,
+                onBusyChanged: (busy) => setState(() => _dictating = busy),
               ),
               const SizedBox(height: 12),
             ],
@@ -390,12 +454,12 @@ class _CapturePageState extends State<CapturePage> {
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   TextButton.icon(
-                    onPressed: _busy ? null : _sample,
+                    onPressed: _locked ? null : _sample,
                     icon: const Icon(Icons.description_outlined),
                     label: Text(_t('Load sample', 'నమూనా తెరవండి')),
                   ),
                   TextButton.icon(
-                    onPressed: _busy || value.text.isEmpty ? null : _clear,
+                    onPressed: _locked || value.text.isEmpty ? null : _clear,
                     icon: const Icon(Icons.clear_rounded),
                     label: Text(_t('Clear', 'తొలగించండి')),
                   ),
@@ -414,7 +478,7 @@ class _CapturePageState extends State<CapturePage> {
               TextField(
                 key: const Key('capture-url'),
                 controller: _url,
-                enabled: !_busy,
+                enabled: !_locked,
                 autocorrect: false,
                 enableSuggestions: false,
                 keyboardType: TextInputType.url,
@@ -434,7 +498,7 @@ class _CapturePageState extends State<CapturePage> {
               TextField(
                 key: const Key('capture-text'),
                 controller: _source,
-                enabled: !_busy,
+                enabled: !_locked,
                 minLines: 6,
                 maxLines: 14,
                 keyboardType: TextInputType.multiline,
@@ -446,9 +510,15 @@ class _CapturePageState extends State<CapturePage> {
                     'Recipe name\nIngredients:\nSteps:',
                     'వంటకం పేరు\nపదార్థాలు:\nదశలు:',
                   ),
-                  suffixIcon: _busy
+                  suffixIcon: _mode != _Mode.manual
                       ? null
-                      : DictationButton(controller: _source),
+                      : IconButton(
+                          onPressed: _locked
+                              ? null
+                              : () => _setMode(_Mode.voice),
+                          tooltip: _t('Dictate', 'మాట్లాడండి'),
+                          icon: const Icon(Icons.mic_none_rounded),
+                        ),
                 ),
               ),
           ],
@@ -475,7 +545,7 @@ class _CapturePageState extends State<CapturePage> {
               ValueListenableBuilder(
                 valueListenable: input,
                 builder: (context, value, _) => FilledButton.icon(
-                  onPressed: _busy || value.text.trim().isEmpty
+                  onPressed: _locked || value.text.trim().isEmpty
                       ? null
                       : _review,
                   icon: _busy
@@ -508,23 +578,24 @@ class _CapturePageState extends State<CapturePage> {
       return Semantics(
         selected: true,
         child: FilledButton.tonalIcon(
-          onPressed: _busy ? null : () {},
+          onPressed: _locked ? null : () {},
           icon: Icon(_icon(mode)),
           label: label,
         ),
       );
     }
     return OutlinedButton.icon(
-      onPressed: _busy
-          ? null
-          : () {
-              setState(() {
-                _mode = mode;
-                _error = null;
-              });
-            },
+      onPressed: _locked ? null : () => _setMode(mode),
       icon: Icon(_icon(mode)),
       label: label,
     );
+  }
+
+  void _setMode(_Mode mode) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _mode = mode;
+      _error = null;
+    });
   }
 }
