@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 
@@ -5,7 +6,47 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    SnapshotInbox.shared.connect(engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    SnapshotInbox.shared.connect(messenger)
+    RecipeAudioInput.connect(messenger)
+  }
+}
+
+enum RecipeAudioInput {
+  static func connect(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "tarataram/recipe_audio_input", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "info" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let path = call.arguments as? String else {
+        result(nil)
+        return
+      }
+      Task { @MainActor in
+        result(await Self.info(at: path))
+      }
+    }
+  }
+
+  private static func info(at path: String) async -> [String: Double]? {
+    // AVFoundation can return an indefinite duration for unreadable files.
+    // Validate it before converting to milliseconds in Dart.
+    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+    guard let duration = try? await asset.load(.duration),
+      duration.seconds.isFinite, duration.seconds > 0,
+      let tracks = try? await asset.loadTracks(withMediaType: .audio),
+      let track = tracks.first,
+      let descriptions = try? await track.load(.formatDescriptions),
+      let description = descriptions.first,
+      let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)
+    else { return nil }
+    return [
+      "durationMs": duration.seconds * 1000,
+      "sampleRate": format.pointee.mSampleRate,
+      "channels": Double(format.pointee.mChannelsPerFrame),
+    ]
   }
 }
 
