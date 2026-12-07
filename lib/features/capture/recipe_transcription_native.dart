@@ -168,9 +168,8 @@ Future<(String, String)> _models(
   WhisperModelManager? manager;
   try {
     final cache = await getApplicationCacheDirectory();
-    manager = WhisperModelManager(
-      storageDirectory: Directory('${cache.path}/recipe_speech_models'),
-    );
+    final directory = Directory('${cache.path}/recipe_speech_models');
+    manager = WhisperModelManager(storageDirectory: directory);
     final models = [_small, WhisperModelCatalog.sileroVad];
     final paths = <String>[];
     var downloading = false;
@@ -185,6 +184,13 @@ Future<(String, String)> _models(
         if (!downloading) {
           downloading = true;
           onStage?.call(RecipeTranscriptionStage.downloading);
+        }
+        final partial = File('${directory.path}/${model.fileName}.part');
+        // A complete partial file can be left behind if the process exits
+        // before checksum verification. Its resume range would be past EOF.
+        if (await partial.exists() &&
+            await partial.length() >= model.approximateBytes) {
+          await partial.delete();
         }
         await manager
             .downloadCatalogModel(model)
