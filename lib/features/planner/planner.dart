@@ -350,13 +350,10 @@ class _PlannerPageState extends State<PlannerPage> {
   }
 
   Future<void> _moveMeal(MealPlanEntry entry) async {
-    final destination = await showModalBottomSheet<_Destination>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _MoveMealSheet(entry: entry),
-    );
+    final destination = await _chooseDestination((
+      day: calendarDay(entry.day),
+      slot: entry.slot,
+    ));
     if (!mounted || destination == null) return;
     final saved = await _change(
       () => widget.store.moveMeal(entry.id, destination.day, destination.slot),
@@ -364,23 +361,57 @@ class _PlannerPageState extends State<PlannerPage> {
     if (mounted && saved) setState(() => _day = destination.day);
   }
 
-  Future<void> _scheduleToday(Recipe recipe, MealSlot slot) async {
-    final today = calendarDay(DateTime.now());
+  Future<_Destination?> _chooseDestination(
+    _Destination initial, {
+    Recipe? recipe,
+  }) => showModalBottomSheet<_Destination>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) =>
+        _MealDestinationSheet(initial: initial, recipe: recipe),
+  );
+
+  Future<void> _choosePantryMeal(Recipe recipe) async {
+    FocusScope.of(context).unfocus();
+    final now = DateTime.now();
+    final destination = await _chooseDestination((
+      day: calendarDay(now),
+      slot: mealSlotAt(now),
+    ), recipe: recipe);
+    if (!mounted || destination == null) return;
+    await _schedulePantryMeal(recipe, destination);
+  }
+
+  Future<void> _schedulePantryMeal(
+    Recipe recipe,
+    _Destination destination,
+  ) async {
+    final (day: day, slot: slot) = destination;
     final saved = await _change(
-      () => widget.store.scheduleMeal(recipe.id, today, slot),
+      () => widget.store.scheduleMeal(recipe.id, day, slot),
     );
     if (!mounted || !saved) return;
-    setState(() => _day = today);
+    setState(() => _day = day);
     final name = localized(context, recipe.name, recipe.teluguName);
     final meal = _mealLabel(context, slot);
+    final today = calendarDay(DateTime.now()) == day;
+    final date = MaterialLocalizations.of(context).formatFullDate(day);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          tr(
-            context,
-            '$name is planned for today’s $meal.',
-            'ఈ రోజు $meal కోసం $name చేర్చబడింది.',
-          ),
+          today
+              ? tr(
+                  context,
+                  '$name is planned for today’s $meal.',
+                  'ఈ రోజు $meal కోసం $name చేర్చబడింది.',
+                )
+              : tr(
+                  context,
+                  '$name is planned for $meal on $date.',
+                  '$date నాడు $meal కోసం $name చేర్చబడింది.',
+                ),
         ),
       ),
     );
@@ -531,17 +562,41 @@ class _PlannerPageState extends State<PlannerPage> {
               ),
             if (!widget.store.childMode) ...[
               const SizedBox(height: 4),
-              TextButton.icon(
-                onPressed: scheduled
-                    ? null
-                    : () => _scheduleToday(recipe, slot),
-                style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                icon: Icon(scheduled ? Icons.check : Icons.add),
-                label: Text(
-                  scheduled
-                      ? tr(context, 'Planned for today', 'ఈ రోజుకు చేర్చబడింది')
-                      : tr(context, 'Plan for today', 'ఈ రోజుకు చేర్చండి'),
-                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: scheduled
+                        ? null
+                        : () => _schedulePantryMeal(recipe, (
+                            day: calendarDay(DateTime.now()),
+                            slot: slot,
+                          )),
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                    icon: Icon(scheduled ? Icons.check : Icons.add),
+                    label: Text(
+                      scheduled
+                          ? tr(
+                              context,
+                              'Planned for today',
+                              'ఈ రోజుకు చేర్చబడింది',
+                            )
+                          : tr(context, 'Plan for today', 'ఈ రోజుకు చేర్చండి'),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _choosePantryMeal(recipe),
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(
+                      tr(
+                        context,
+                        'Choose date and meal',
+                        'తేదీ, భోజనం ఎంచుకోండి',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
@@ -701,18 +756,19 @@ class _RecipePickerState extends State<_RecipePicker> {
 
 typedef _Destination = ({DateTime day, MealSlot slot});
 
-class _MoveMealSheet extends StatefulWidget {
-  const _MoveMealSheet({required this.entry});
+class _MealDestinationSheet extends StatefulWidget {
+  const _MealDestinationSheet({required this.initial, this.recipe});
 
-  final MealPlanEntry entry;
+  final _Destination initial;
+  final Recipe? recipe;
 
   @override
-  State<_MoveMealSheet> createState() => _MoveMealSheetState();
+  State<_MealDestinationSheet> createState() => _MealDestinationSheetState();
 }
 
-class _MoveMealSheetState extends State<_MoveMealSheet> {
-  late DateTime _day = calendarDay(widget.entry.day);
-  late MealSlot _slot = widget.entry.slot;
+class _MealDestinationSheetState extends State<_MealDestinationSheet> {
+  late DateTime _day = widget.initial.day;
+  late MealSlot _slot = widget.initial.slot;
 
   Future<void> _chooseDay() async {
     final chosen = await showDatePicker(
@@ -728,16 +784,19 @@ class _MoveMealSheetState extends State<_MoveMealSheet> {
   Widget build(BuildContext context) {
     final dates = MaterialLocalizations.of(context);
     final theme = Theme.of(context);
-    final unchanged =
-        calendarDay(widget.entry.day) == _day && widget.entry.slot == _slot;
+    final recipe = widget.recipe;
+    final destination = (day: _day, slot: _slot);
+    final canSave = recipe != null || destination != widget.initial;
+    final action = recipe == null
+        ? tr(context, 'Move meal', 'భోజనం మార్చండి')
+        : tr(context, 'Add to plan', 'ప్రణాళికలో చేర్చండి');
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       children: [
-        Text(
-          tr(context, 'Move meal', 'భోజనం మార్చండి'),
-          style: theme.textTheme.titleLarge,
-        ),
+        Text(action, style: theme.textTheme.titleLarge),
+        if (recipe != null)
+          Text(localized(context, recipe.name, recipe.teluguName)),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: _chooseDay,
@@ -760,11 +819,11 @@ class _MoveMealSheetState extends State<_MoveMealSheet> {
         ),
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: unchanged
-              ? null
-              : () => Navigator.of(context).pop((day: _day, slot: _slot)),
+          onPressed: canSave
+              ? () => Navigator.of(context).pop(destination)
+              : null,
           style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-          child: Text(tr(context, 'Move meal', 'భోజనం మార్చండి')),
+          child: Text(action),
         ),
       ],
     );
