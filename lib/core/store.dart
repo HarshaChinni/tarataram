@@ -245,34 +245,91 @@ class CookbookStore extends ChangeNotifier {
     if (_findRecipe(vault, recipeId) == null) {
       throw StateError('Recipe missing.');
     }
-    if (rating != null && (rating < 1 || rating > 5)) {
-      throw RangeError.range(rating, 1, 5, 'rating');
-    }
-    final text = note.trim();
-    if (rating != null || mood != null || text.isNotEmpty) {
-      vault.sessions.add(
-        CookSession(
-          id: newId(),
-          recipeId: recipeId,
-          cookName: vault.activeCook?.name,
-          cookedAt: DateTime.now(),
-          rating: rating,
-          mood: mood,
-          note: text,
-          reminders: text.isEmpty
-              ? const []
-              : List.unmodifiable(
-                  reminders
-                      .map((line) => line.trim())
-                      .where((line) => line.isNotEmpty)
-                      .toSet()
-                      .take(4),
-                ),
-        ),
+    if (rating != null || mood != null || note.trim().isNotEmpty) {
+      _writeReflection(
+        vault,
+        recipeId,
+        rating: rating,
+        mood: mood,
+        note: note,
+        reminders: reminders,
       );
     }
     _log(vault, recipeId, 'cooked');
   });
+
+  /// Adds or updates an entry in the recipe’s reflection history.
+  Future<void> saveReflection(
+    String recipeId, {
+    String? sessionId,
+    int? rating,
+    Mood? mood,
+    String note = '',
+    List<String> reminders = const [],
+  }) => _change((vault) {
+    if (_findRecipe(vault, recipeId) == null) {
+      throw StateError('Recipe missing.');
+    }
+    _writeReflection(
+      vault,
+      recipeId,
+      sessionId: sessionId,
+      rating: rating,
+      mood: mood,
+      note: note,
+      reminders: reminders,
+    );
+  });
+
+  static void _writeReflection(
+    _Vault vault,
+    String recipeId, {
+    String? sessionId,
+    required int? rating,
+    required Mood? mood,
+    required String note,
+    required List<String> reminders,
+  }) {
+    if (rating != null && (rating < 1 || rating > 5)) {
+      throw RangeError.range(rating, 1, 5, 'rating');
+    }
+    final text = note.trim();
+    if (rating == null && mood == null && text.isEmpty) {
+      throw const FormatException('Enter a reflection.');
+    }
+    final index = sessionId == null
+        ? -1
+        : vault.sessions.indexWhere(
+            (item) => item.recipeId == recipeId && item.id == sessionId,
+          );
+    if (sessionId != null && index == -1) {
+      throw StateError('Reflection missing.');
+    }
+    final previous = index == -1 ? null : vault.sessions[index];
+    final session = CookSession(
+      id: previous?.id ?? newId(),
+      recipeId: recipeId,
+      cookName: previous == null ? vault.activeCook?.name : previous.cookName,
+      cookedAt: previous?.cookedAt ?? DateTime.now(),
+      rating: rating,
+      mood: mood,
+      note: text,
+      reminders: text.isEmpty
+          ? const []
+          : List.unmodifiable(
+              reminders
+                  .map((line) => line.trim())
+                  .where((line) => line.isNotEmpty)
+                  .toSet()
+                  .take(4),
+            ),
+    );
+    if (previous == null) {
+      vault.sessions.add(session);
+    } else {
+      vault.sessions[index] = session;
+    }
+  }
 
   Future<void> scheduleMeal(String recipeId, DateTime day, MealSlot slot) =>
       _change((vault) {

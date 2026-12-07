@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tarataram/core/models.dart';
 import 'package:tarataram/core/store.dart';
 import 'package:tarataram/core/ui.dart';
+import 'package:tarataram/features/cooking/reflection_form.dart';
 
 import 'nutrition.dart';
 import 'presentation.dart';
@@ -29,6 +30,35 @@ class RecipeDetailPage extends StatefulWidget {
 
 class _RecipeDetailPageState extends State<RecipeDetailPage> {
   int _servingDelta = 0;
+
+  void _openReflection(BuildContext context, {CookSession? session}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              session == null
+                  ? tr(context, 'Add reflection', 'వంట అనుభవాన్ని జోడించండి')
+                  : tr(context, 'Edit reflection', 'వంట అనుభవాన్ని మార్చండి'),
+            ),
+          ),
+          body: SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: ReflectionForm(
+                  store: widget.store,
+                  recipeId: widget.recipeId,
+                  session: session,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -199,8 +229,31 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                               'ఇంకా వంట అనుభవాలు లేవు.',
                             ),
                           ),
+                        if (!child)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: () => _openReflection(context),
+                              icon: const Icon(Icons.add),
+                              label: Text(
+                                tr(
+                                  context,
+                                  'Add reflection',
+                                  'వంట అనుభవాన్ని జోడించండి',
+                                ),
+                              ),
+                            ),
+                          ),
                         for (final session in sessions)
-                          _ReflectionEntry(session: session),
+                          _ReflectionEntry(
+                            session: session,
+                            onEdit: child
+                                ? null
+                                : () => _openReflection(
+                                    context,
+                                    session: session,
+                                  ),
+                          ),
                       ],
                     ),
                   ),
@@ -642,9 +695,10 @@ class _MemoryNote extends StatelessWidget {
 }
 
 class _ReflectionEntry extends StatelessWidget {
-  const _ReflectionEntry({required this.session});
+  const _ReflectionEntry({required this.session, this.onEdit});
 
   final CookSession session;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -655,9 +709,25 @@ class _ReflectionEntry extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _dateAndCook(context, session.cookedAt, session.cookName),
-            style: Theme.of(context).textTheme.titleSmall,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _dateAndCook(context, session.cookedAt, session.cookName),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              if (onEdit != null)
+                IconButton(
+                  tooltip: tr(
+                    context,
+                    'Edit reflection',
+                    'వంట అనుభవాన్ని మార్చండి',
+                  ),
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+            ],
           ),
           if (rating != null || mood != null)
             Wrap(
