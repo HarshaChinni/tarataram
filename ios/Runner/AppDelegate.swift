@@ -16,6 +16,14 @@ enum RecipeAudioInput {
   static func connect(_ messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "tarataram/recipe_audio_input", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
+      if call.method == "isSimulator" {
+        #if targetEnvironment(simulator)
+        result(true)
+        #else
+        result(false)
+        #endif
+        return
+      }
       guard call.method == "info" else {
         result(FlutterMethodNotImplemented)
         return
