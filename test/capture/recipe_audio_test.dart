@@ -55,6 +55,15 @@ void main() {
     );
   });
 
+  test('rejects an oversized reported length before streaming', () async {
+    await expectLater(
+      RecipeAudio.read(
+        _AudioFile('Large.wav', [], reportedLength: 12 * 1024 * 1024 + 1),
+      ),
+      throwsA(RecipeAudioFailure.tooLarge),
+    );
+  });
+
   test('rejects empty files and unknown file types', () async {
     await expectLater(
       RecipeAudio.read(_AudioFile('Empty.wav', [])),
