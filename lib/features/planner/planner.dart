@@ -5,6 +5,7 @@ import 'package:tarataram/core/ui.dart';
 import 'package:tarataram/features/capture/dictation.dart';
 
 import 'pantry.dart';
+import 'shopping_list.dart';
 
 enum _View { week, pantry }
 
@@ -155,6 +156,29 @@ class _PlannerPageState extends State<PlannerPage> {
         ),
       const SizedBox(height: 18),
       _weeklyTable(start),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed:
+            !widget.store.meals.any((meal) {
+              final day = calendarDay(meal.day);
+              return !day.isBefore(start) && day.isBefore(shiftDay(start, 7));
+            })
+            ? null
+            : () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ShoppingListPage(
+                    items: shoppingItems(
+                      recipes: widget.store.recipes,
+                      meals: widget.store.meals,
+                      week: start,
+                      pantry: _pantry.text,
+                    ),
+                  ),
+                ),
+              ),
+        icon: const Icon(Icons.shopping_basket_outlined),
+        label: Text(tr(context, 'Shopping list', 'కొనుగోలు జాబితా')),
+      ),
     ];
   }
 
