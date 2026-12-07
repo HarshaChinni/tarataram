@@ -81,8 +81,7 @@ Future<String> transcribe(
       engine = await RecipeWhisperEngine.load(model, cpuOnly: isSimulator);
       if (language == RecipeSpeechLanguage.automatic) {
         final start = regions.first.$1;
-        final probe = Float32List.sublistView(
-          samples,
+        final probe = samples.sublist(
           start,
           math.min(regions.last.$2, start + 18 * _sampleRate),
         );
@@ -246,7 +245,7 @@ Future<String> _transcribeTelugu(
     first = last + 1;
     if (end <= start) continue;
     final result = await engine.transcribe(
-      Float32List.sublistView(samples, start, end),
+      samples.sublist(start, end),
       language: 'te',
       noTimestamps: true,
     );
