@@ -222,14 +222,16 @@ List<(int, int)> _speechRegions(Float32List samples, String vadPath) {
       maxSpeechSeconds: 8,
       speechPadMs: 130,
     );
+    // The pinned bridge wraps whisper.cpp's centiseconds as seconds.
+    const timestampScale = 100 * Duration.millisecondsPerSecond;
     return [
       for (final region in regions)
         (
-          (region.start.inMilliseconds * _sampleRate ~/ 1000).clamp(
+          (region.start.inMilliseconds * _sampleRate ~/ timestampScale).clamp(
             0,
             samples.length,
           ),
-          (region.end.inMilliseconds * _sampleRate ~/ 1000).clamp(
+          (region.end.inMilliseconds * _sampleRate ~/ timestampScale).clamp(
             0,
             samples.length,
           ),
