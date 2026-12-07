@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -161,12 +162,22 @@ class _RecipeDictationState extends State<RecipeDictation>
       if (mounted) {
         _error = recipeTranscriptionFailureLabel(context, error.failure);
       }
-    } on Exception {
+    } on Exception catch (error) {
       if (mounted) {
-        _error = _t(
-          'Could not record from the microphone. Try again.',
-          'మైక్రోఫోన్‌తో రికార్డ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.',
-        );
+        final noInput =
+            error is PlatformException &&
+            (error.code == 'no_input_device' ||
+                (error.code == 'record' &&
+                    error.details == 'No audio input is available.'));
+        _error = noInput
+            ? _t(
+                'No microphone is available. Check your audio input and try again.',
+                'మైక్రోఫోన్ అందుబాటులో లేదు. ఆడియో ఇన్‌పుట్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.',
+              )
+            : _t(
+                'Could not record from the microphone. Try again.',
+                'మైక్రోఫోన్‌తో రికార్డ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.',
+              );
       }
     } finally {
       timeLimit?.cancel();

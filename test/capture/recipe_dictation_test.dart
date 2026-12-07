@@ -120,6 +120,47 @@ void main() {
     expect(transcriber.started.isCompleted, isFalse);
   });
 
+  testWidgets('reports an unavailable audio input and releases controls', (
+    tester,
+  ) async {
+    recorder.startError = PlatformException(
+      code: 'record',
+      message: 'Failed to start recording: No audio input is available.',
+      details: 'No audio input is available.',
+    );
+    final busyChanges = <bool>[];
+    final idle = Completer<void>.sync();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RecipeDictation(
+            language: RecipeSpeechLanguage.automatic,
+            onTranscript: (_) => fail('An unavailable microphone has no text'),
+            onBusyChanged: (busy) {
+              busyChanges.add(busy);
+              if (!busy) idle.complete();
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Start listening'));
+      await idle.future.timeout(const Duration(seconds: 5));
+    });
+    await tester.pump();
+    expect(
+      find.text(
+        'No microphone is available. Check your audio input and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(busyChanges, [true, false]);
+    expect(find.text('Start listening'), findsOneWidget);
+    expect(cache.listSync(), isEmpty);
+  });
+
   testWidgets('cancelling releases the microphone and deletes the recording', (
     tester,
   ) async {
@@ -165,6 +206,7 @@ class _FakeRecorder extends RecordPlatform {
   bool _recording = false;
   String? path;
   RecordConfig? config;
+  PlatformException? startError;
 
   @override
   Future<void> create(String recorderId) async {}
@@ -179,6 +221,7 @@ class _FakeRecorder extends RecordPlatform {
     RecordConfig config, {
     required String path,
   }) async {
+    if (startError case final error?) throw error;
     this.path = path;
     this.config = config;
     File(path).createSync();
