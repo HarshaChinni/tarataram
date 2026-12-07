@@ -8,12 +8,14 @@ import 'package:tarataram/core/models.dart';
 import 'package:tarataram/core/ui.dart';
 
 import 'capture_parser.dart';
+import 'recipe_audio.dart';
 import 'recipe_dictation.dart';
+import 'recipe_speech_labels.dart';
 import 'recipe_transcription.dart';
 import 'recipe_url.dart';
 import 'spoken_recipe_parser.dart';
 
-enum _Mode { manual, voice, photo, web }
+enum _Mode { manual, voice, photo, web, audio }
 
 class CapturePage extends StatefulWidget {
   const CapturePage({super.key, required this.onDraft});
@@ -36,6 +38,9 @@ class _CapturePageState extends State<CapturePage> {
   bool _busy = false;
   bool _dictating = false;
   bool _sourceIsSpoken = false;
+  RecipeAudio? _audio;
+  RecipeTranscriptionStage? _audioStage;
+  bool _audioNeedsTranscript = false;
 
   bool get _locked => _busy || _dictating;
 
@@ -170,6 +175,91 @@ class _CapturePageState extends State<CapturePage> {
     });
   }
 
+  Future<void> _chooseAudio() async {
+    if (_locked) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final audio = await RecipeAudio.pick();
+      if (!mounted || audio == null) return;
+      setState(() {
+        _audio = audio;
+        _audioNeedsTranscript = true;
+      });
+      await _transcribeAudio(audio);
+    } on RecipeAudioFailure catch (failure) {
+      if (!mounted) return;
+      setState(
+        () => _error = switch (failure) {
+          RecipeAudioFailure.tooLarge => _t(
+            'Choose an audio file up to 12 MB.',
+            '12 MB వరకు ఉన్న ఆడియో ఫైల్‌ను ఎంచుకోండి.',
+          ),
+          RecipeAudioFailure.unsupported => _t(
+            'Choose a playable audio recording, such as M4A, MP3, or WAV.',
+            'వినగల M4A, MP3 లేదా WAV ఆడియో రికార్డింగ్‌ను ఎంచుకోండి.',
+          ),
+        },
+      );
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = _t(
+            'The audio file could not be opened. Choose it again from Files.',
+            'ఆడియో ఫైల్‌ను తెరవలేకపోయాం. ఫైల్స్‌లోంచి మళ్లీ ఎంచుకోండి.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _transcribeAudio(RecipeAudio audio) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _audioStage = RecipeTranscriptionStage.preparing;
+    });
+    try {
+      final transcript = await audio.transcribe(
+        language: _speechLanguage,
+        onStage: (stage) {
+          if (mounted) setState(() => _audioStage = stage);
+        },
+      );
+      if (!mounted) return;
+      _appendTranscript(transcript);
+      setState(() => _audioNeedsTranscript = false);
+    } on RecipeTranscriptionException catch (error) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = recipeTranscriptionFailureLabel(context, error.failure),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = recipeTranscriptionFailureLabel(
+            context,
+            RecipeTranscriptionFailure.failed,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _audioStage = null;
+          _busy = false;
+        });
+      }
+    }
+  }
+
   Future<void> _sample() async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (_source.text.trim().isNotEmpty) {
@@ -232,11 +322,14 @@ class _CapturePageState extends State<CapturePage> {
         _id = newId();
       }
 
-      final draft = switch (kind) {
+      var draft = switch (kind) {
         'url' => parseRecipePage(source, id: _id!),
         'speech' => parseSpokenRecipe(source, id: _id!),
         _ => parseRecipeText(source, id: _id!),
       };
+      if (_audio case final audio?) {
+        draft = draft.copyWith(memories: [...draft.memories, audio.memory]);
+      }
 
       if (draft.name.isEmpty ||
           draft.ingredients.isEmpty ||
@@ -329,6 +422,7 @@ class _CapturePageState extends State<CapturePage> {
     _Mode.voice => _t('Dictate', 'మాట్లాడండి'),
     _Mode.photo => _t('Photo', 'ఫోటో'),
     _Mode.web => _t('Web link', 'వెబ్ లింక్'),
+    _Mode.audio => _t('Audio file', 'ఆడియో ఫైల్'),
   };
 
   IconData _icon(_Mode mode) => switch (mode) {
@@ -336,6 +430,7 @@ class _CapturePageState extends State<CapturePage> {
     _Mode.voice => Icons.mic_none_rounded,
     _Mode.photo => Icons.photo_camera_outlined,
     _Mode.web => Icons.link_rounded,
+    _Mode.audio => Icons.audio_file_outlined,
   };
 
   Widget _speechLanguagePicker() => InputDecorator(
@@ -448,6 +543,64 @@ class _CapturePageState extends State<CapturePage> {
               ),
               const SizedBox(height: 12),
             ],
+            if (_mode == _Mode.audio) ...[
+              Text(
+                _t(
+                  'Choose a recording from Files. The app transcribes it on this device and saves the recording with the recipe.',
+                  'ఫైల్స్‌లోంచి రికార్డింగ్‌ను ఎంచుకోండి. ఈ పరికరంలోనే మాటలు వచనంగా మారతాయి, రికార్డింగ్ వంటకంతో పాటు భద్రపడుతుంది.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              _speechLanguagePicker(),
+              const SizedBox(height: 8),
+              if (_audio case final audio?) ...[
+                if (_audioNeedsTranscript && _audioStage == null)
+                  OutlinedButton.icon(
+                    onPressed: _locked ? null : () => _transcribeAudio(audio),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(
+                      _t('Retry transcription', 'మళ్లీ వచనంగా మార్చండి'),
+                    ),
+                  ),
+              ] else
+                OutlinedButton.icon(
+                  onPressed: _locked ? null : _chooseAudio,
+                  icon: const Icon(Icons.attach_file_rounded),
+                  label: Text(_t('Choose audio file', 'ఆడియో ఫైల్ ఎంచుకోండి')),
+                ),
+              if (_audioStage case final stage?)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(recipeTranscriptionStageLabel(context, stage)),
+                ),
+            ],
+            if (_audio case final audio?)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.audio_file_outlined),
+                title: Text(
+                  audio.memory.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  _t('Saved with the recipe', 'వంటకంతో పాటు భద్రపడుతుంది'),
+                ),
+                trailing: IconButton(
+                  tooltip: _t(
+                    'Remove attached recording',
+                    'జోడించిన రికార్డింగ్‌ను తీసివేయండి',
+                  ),
+                  onPressed: _locked
+                      ? null
+                      : () => setState(() {
+                          _audio = null;
+                          _audioNeedsTranscript = false;
+                          _error = null;
+                        }),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ),
             ValueListenableBuilder(
               valueListenable: input,
               builder: (context, value, _) => Wrap(
@@ -545,7 +698,10 @@ class _CapturePageState extends State<CapturePage> {
               ValueListenableBuilder(
                 valueListenable: input,
                 builder: (context, value, _) => FilledButton.icon(
-                  onPressed: _locked || value.text.trim().isEmpty
+                  onPressed:
+                      _locked ||
+                          (value.text.trim().isEmpty &&
+                              (modeIsWeb || _audio == null))
                       ? null
                       : _review,
                   icon: _busy
@@ -585,7 +741,10 @@ class _CapturePageState extends State<CapturePage> {
       );
     }
     return OutlinedButton.icon(
-      onPressed: _locked ? null : () => _setMode(mode),
+      onPressed:
+          _locked || (mode == _Mode.audio && !RecipeTranscriber.supported)
+          ? null
+          : () => _setMode(mode),
       icon: Icon(_icon(mode)),
       label: label,
     );
