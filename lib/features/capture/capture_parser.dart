@@ -39,7 +39,7 @@ final _measurement = RegExp(
   r'^(?:(?:(\d+)\s+)?(\d+)\s*[/⁄]\s*(\d+)|(?:(\d+)\s*)?([¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])|(\d+(?:\.\d+)?))',
 );
 final _unit = RegExp(
-  r'^(fluid ounces?|cups?|c\.|tablespoons?|tbsp\.?|tbs\.?|teaspoons?|tsp\.?|millilit(?:ers?|res?)|ml|lit(?:ers?|res?)|l|kilograms?|kg|grams?|g|ounces?|oz|pounds?|lbs?\.?|pinche?s?|handfuls?|కప్పు(?:లు)?|టీస్పూన్(?:లు)?|టేబుల్\s*స్పూన్(?:లు)?|గ్రాము(?:లు)?|మి\.లీ\.)\s+(?:of\s+)?(.+)$',
+  r'^(fluid ounces?|cups?|c\.|tablespoons?|tbsp\.?|tbs\.?|teaspoons?|tsp\.?|millilit(?:ers?|res?)|ml|lit(?:ers?|res?)|l|kilograms?|kg|grams?|g|ounces?|oz|pounds?|lbs?\.?|pinche?s?|handfuls?|కప్పు(?:లు)?|చెంచా(?:లు)?|టీస్పూన్(?:లు)?|టేబుల్\s*స్పూన్(?:లు)?|గ్రాము(?:లు)?|మి\.లీ\.)\s+(?:of\s+)?(.+)$',
   caseSensitive: false,
 );
 

@@ -191,6 +191,12 @@ final _listBreak = RegExp(
   r'[,;\n]|\s+(?:and|మరియు)\s+|\s+అలాగే\s+',
   caseSensitive: false,
 );
+final _teluguStepEnding = RegExp(
+  r'(?:కడగండి|తీసుకోండి|వేయండి|కలపండి|మరిగించండి|ఉడికించండి|వేయించండి|దించండి|పోయండి)(?=\s+[^\s,.!?;])',
+);
+final _compactTeluguMeasure = RegExp(
+  r'(?:^|(?<=\s))(అర|పావు|ముప్పావు)(?=చెంచా|కప్పు|టీస్పూన్|టేబుల్)',
+);
 final _hasAmount = RegExp(r'^[\d¼½¾⅓⅔⅛⅜⅝⅞]');
 final _halfArticle = RegExp(r'^([¼½¾⅓⅔])\s+an?\s+', caseSensitive: false);
 final _singleUnit = RegExp(
@@ -201,6 +207,10 @@ final _digit = RegExp(r'[\u0c66-\u0c6f]');
 const _amount =
     r'(?:(?:\d+\s+)?\d+\s*[/⁄]\s*\d+|'
     r'\d*[¼½¾⅓⅔]|\d+(?:\.\d+)?)';
+final _ingredientStart = RegExp(
+  '(?:^|(?<=\\s))$_amount\\s+(?=\\p{L})',
+  unicode: true,
+);
 const _foodPhraseEnd =
     r'(?=\s+(?:into|to|in|for|until|over|with|then|వేసి|వేయండి|కలపండి|పోసి|పోయండి|తీసుకోండి)(?:\s|$)'
     r'|[,;.!?]|$)';
@@ -302,7 +312,8 @@ Recipe parseSpokenRecipe(String source, {required String id}) {
               _hasAmount.hasMatch(_numeric(line)) ||
               _asNeeded.hasMatch(line)) {
             ingredients.addAll(
-              _list(line.replaceFirst(_asNeeded, '')).map(_ingredient),
+              _ingredientList(line.replaceFirst(_asNeeded, ''))
+                  .map(_ingredient),
             );
           } else {
             unclassified.add(line);
@@ -358,6 +369,7 @@ String _trim(String text) => text.replaceAll(_outerPunctuation, '').trim();
 Iterable<String> _sentences(String value) => value
     .replaceAllMapped(RegExp(r'(?:^|(?<=\s))\d+[.)]\s+'), (match) => '\n')
     .replaceAllMapped(_inlineStep, (match) => '\n${match[0]}')
+    .replaceAllMapped(_teluguStepEnding, (match) => '${match[0]}\n')
     .split(_sentenceBreak)
     .map((text) => _trim(text.replaceFirst(_bullet, '')))
     .where((text) => text.isNotEmpty);
@@ -368,11 +380,27 @@ Iterable<String> _list(String value) =>
         .map(_trim)
         .where((text) => text.isNotEmpty);
 
+Iterable<String> _ingredientList(String value) sync* {
+  for (final line in _list(value)) {
+    if (!_teluguScript.hasMatch(line) || !_hasAmount.hasMatch(line)) {
+      yield line;
+      continue;
+    }
+    var start = 0;
+    for (final item in _ingredientStart.allMatches(line).skip(1)) {
+      yield line.substring(start, item.start).trim();
+      start = item.start;
+    }
+    yield line.substring(start);
+  }
+}
+
 bool _looksLikeStep(String line) =>
     _stepStart.hasMatch(line) || _stepTelugu.hasMatch(line);
 
 String _numeric(String text) => text
     .replaceAllMapped(_digit, (match) => '${match[0]!.codeUnitAt(0) - 0x0c66}')
+    .replaceAllMapped(_compactTeluguMeasure, (match) => '${match[1]} ')
     .replaceAllMapped(_mixedFraction, (match) {
       final whole = _spokenNumbers[match[1]!.toLowerCase()] ?? match[1];
       return '$whole${_spokenFractions[match[2]!.toLowerCase()] ?? '½'}';

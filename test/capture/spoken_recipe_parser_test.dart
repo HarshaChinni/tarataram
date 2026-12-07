@@ -116,6 +116,27 @@ void main() {
     expect(draft.steps, hasLength(4));
   });
 
+  test(
+    'splits Telugu speech without punctuation into ingredients and steps',
+    () {
+      final draft = parseSpokenRecipe(
+        'టమాటా పప్పు పదార్థాలు ఒక కప్పు కంది పప్పు రెండు టమాటాలు అరచెంచా పసుపు '
+        'దశలు పప్పు కడగండి టమాటాలు పసుపు వేసి మూడు విజిల్స్ వచ్చే వరకు ఉడికించండి',
+        id: 'telugu-audio',
+      );
+      expect(draft.name, 'టమాటా పప్పు');
+      expect(draft.ingredients.map((item) => item.name), [
+        'కంది పప్పు',
+        'టమాటాలు',
+        'పసుపు',
+      ]);
+      expect(draft.ingredients.map((item) => item.amount), [1, 2, .5]);
+      expect(draft.ingredients.last.unit, 'చెంచా');
+      expect(draft.steps, hasLength(2));
+      expect(draft.steps.last.whistles, 3);
+    },
+  );
+
   test('keeps an unclear transcript for review without inventing fields', () {
     final draft = parseSpokenRecipe(
       'My grandmother used to make something every morning. I remember the smell.',
