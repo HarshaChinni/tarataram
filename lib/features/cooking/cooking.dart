@@ -5,11 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:tarataram/core/models.dart';
 import 'package:tarataram/core/store.dart';
 import 'package:tarataram/core/ui.dart';
-import 'package:tarataram/features/capture/dictation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'countdown.dart';
-import 'reminders.dart';
+import 'reflection_form.dart';
 
 enum _CookStage { overview, cooking, reflection }
 
@@ -24,7 +23,6 @@ class CookPage extends StatefulWidget {
 }
 
 class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
-  final _note = TextEditingController();
   final _acknowledged = <int>{};
   final _whistles = <int, int>{};
   final _countdowns = <int, CookCountdown>{};
@@ -37,9 +35,6 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
   Future<void> _awakeTransition = Future.value();
   int _stepIndex = 0;
   double _horizontalDrag = 0;
-  int? _rating;
-  Mood? _mood;
-  bool _saving = false;
 
   @override
   void initState() {
@@ -50,7 +45,6 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _note.dispose();
     _tick?.cancel();
     if (_stage == _CookStage.cooking) _keepAwake(false);
     super.dispose();
@@ -154,35 +148,6 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _complete({bool saveReflection = false}) async {
-    if (_saving) return;
-    FocusScope.of(context).unfocus();
-    setState(() => _saving = true);
-    try {
-      if (!widget.store.childMode) {
-        final note = saveReflection ? _note.text.trim() : '';
-        await widget.store.finishCook(
-          widget.recipeId,
-          rating: saveReflection ? _rating : null,
-          mood: saveReflection ? _mood : null,
-          note: note,
-          reminders: extractReminders(note),
-        );
-      }
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(context, 'Could not save this cook.', 'ఈ వంటను దాచలేకపోయాము.'),
-          ),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final recipe = _recipe;
@@ -212,7 +177,10 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
                 : switch (_stage) {
                     _CookStage.overview => _overview(recipe),
                     _CookStage.cooking => _step(recipe),
-                    _CookStage.reflection => _reflection(),
+                    _CookStage.reflection => ReflectionForm.afterCook(
+                      store: widget.store,
+                      recipeId: widget.recipeId,
+                    ),
                   },
           ),
         ),
@@ -588,111 +556,6 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _reflection() {
-    final theme = Theme.of(context);
-    final noteLabel = tr(
-      context,
-      'Note for next time',
-      'తర్వాతి వంట కోసం గమనిక',
-    );
-    return ListView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      children: [
-        Text(
-          'ఎలా ఉంది?',
-          semanticsLabel: tr(context, 'How was it?', 'ఎలా ఉంది?'),
-          style: theme.textTheme.headlineLarge,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          tr(
-            context,
-            'A note from this cook can help the next.',
-            'ఈ వంటలో నేర్చుకున్నది తర్వాతి వంటకు ఉపయోగపడుతుంది.',
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          tr(context, 'Rating (optional)', 'రేటింగ్ (ఐచ్ఛికం)'),
-          style: theme.textTheme.titleMedium,
-        ),
-        Wrap(
-          children: [
-            for (var stars = 1; stars <= 5; stars++)
-              Semantics(
-                selected: _rating == stars,
-                child: IconButton(
-                  tooltip: tr(
-                    context,
-                    stars == 1 ? '1 star' : '$stars stars',
-                    '$stars నక్షత్రాలు',
-                  ),
-                  onPressed: _saving
-                      ? null
-                      : () => setState(
-                          () => _rating = _rating == stars ? null : stars,
-                        ),
-                  icon: Icon(
-                    (_rating ?? 0) >= stars ? Icons.star : Icons.star_outline,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          tr(context, 'How did it go?', 'వంట ఎలా కుదిరింది?'),
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final mood in Mood.values)
-              ChoiceChip(
-                selected: _mood == mood,
-                label: Text(_moodLabel(context, mood)),
-                onSelected: _saving
-                    ? null
-                    : (selected) =>
-                          setState(() => _mood = selected ? mood : null),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _note,
-          enabled: !_saving,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.newline,
-          minLines: 3,
-          maxLines: 6,
-          onTapOutside: (_) => FocusScope.of(context).unfocus(),
-          decoration: InputDecoration(
-            labelText: noteLabel,
-            alignLabelWithHint: true,
-            suffixIcon: _saving ? null : DictationButton(controller: _note),
-          ),
-        ),
-        const SizedBox(height: 20),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-          onPressed: _saving ? null : () => _complete(saveReflection: true),
-          child: Text(tr(context, 'Save reflection', 'వంట అనుభవాన్ని దాచండి')),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-          onPressed: _saving ? null : _complete,
-          child: Text(tr(context, 'Talk to me later', 'తర్వాత మాట్లాడుకుందాం')),
-        ),
-      ],
-    );
-  }
-
   Widget _bottomAction({required String label, VoidCallback? onPressed}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -704,12 +567,6 @@ class _CookPageState extends State<CookPage> with WidgetsBindingObserver {
     );
   }
 }
-
-String _moodLabel(BuildContext context, Mood mood) => switch (mood) {
-  Mood.makeAgain => tr(context, 'Make again', 'మళ్లీ చేద్దాం'),
-  Mood.tweakFirst => tr(context, 'Tweak first', 'కొద్దిగా మార్చాలి'),
-  Mood.skip => tr(context, 'Skip', 'వదిలేద్దాం'),
-};
 
 String _vesselName(BuildContext context, String vessel) {
   final telugu = switch (vessel.trim().toLowerCase()) {

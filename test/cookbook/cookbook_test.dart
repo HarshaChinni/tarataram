@@ -192,6 +192,82 @@ void main() {
     },
   );
 
+  testWidgets('recipe detail adds and edits reflections without cooking', (
+    tester,
+  ) async {
+    const recipeId = 'seed-rice';
+    const originalNote = 'Add more ginger.';
+    const revisedNote = 'Use fresh curry leaves.';
+    final store = CookbookStore.memory();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      _host(
+        RecipeDetailPage(
+          store: store,
+          recipeId: recipeId,
+          onCook: (_) => fail('The reflection should not start a cook.'),
+          onShare: (_) {},
+          onEdit: (_) {},
+        ),
+      ),
+    );
+
+    final add = find.text('Add reflection');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save reflection');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+    await tester.tap(find.byTooltip('4 stars'));
+    await tester.tap(find.text('Make again'));
+    await tester.enterText(find.byType(TextField), originalNote);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final original = store.sessionsFor(recipeId).single;
+    expect(original.rating, 4);
+    expect(original.mood, Mood.makeAgain);
+    expect(original.note, originalNote);
+    expect(store.remindersFor(recipeId), [originalNote]);
+    expect(store.activityFor(recipeId), isEmpty);
+    expect(find.text(originalNote), findsOneWidget);
+
+    final edit = find.byTooltip('Edit reflection');
+    await store.selectCook('sravi');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    final note = find.byType(TextField);
+    expect(tester.widget<TextField>(note).controller?.text, originalNote);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Make again'))
+          .selected,
+      isTrue,
+    );
+    await tester.enterText(note, revisedNote);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final edited = store.sessionsFor(recipeId).single;
+    expect(edited.id, original.id);
+    expect(edited.cookedAt, original.cookedAt);
+    expect(edited.cookName, 'Harsha');
+    expect(edited.note, revisedNote);
+    expect(store.remindersFor(recipeId), [revisedNote]);
+    expect(store.activityFor(recipeId), isEmpty);
+
+    await store.setChildMode(true);
+    await tester.pumpAndSettle();
+    expect(add, findsNothing);
+    expect(edit, findsNothing);
+    expect(find.text(revisedNote), findsOneWidget);
+  });
+
   testWidgets('editing saves recipe metadata and preserves its steps', (
     tester,
   ) async {
