@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/verify --device DEVICE_ID
+       scripts/verify --host-only
+       scripts/verify --device-only DEVICE_ID
+
+Use the exact Android or iOS device ID from `flutter devices`.
+For --device-only, install dependencies with `flutter pub get --enforce-lockfile` first.
+EOF
+}
+
+verify_host() {
+  flutter pub get --enforce-lockfile
+  flutter analyze --no-pub
+  flutter test --no-pub
+}
+
+case "$#:${1:-}" in
+  2:--device)
+    verify_host
+    exec dart scripts/test_mobile.dart "$2"
+    ;;
+  1:--host-only)
+    verify_host
+    ;;
+  2:--device-only)
+    exec dart scripts/test_mobile.dart "$2"
+    ;;
+  1:--help|1:-h)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
