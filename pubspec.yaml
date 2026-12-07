@@ -1,7 +1,7 @@
 name: tarataram
 description: A private, local-first bilingual family cookbook.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+3
 
 environment:
   sdk: ^3.14.2
@@ -11,7 +11,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  audio_decoder: 0.8.1
   audioplayers: ^6.8.1
+  ffi: ^2.2.0
   file_picker: ^13.5.0
   google_mlkit_text_recognition: ^1.0.3
   html: ^0.15.7
@@ -26,6 +28,7 @@ dependencies:
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   wakelock_plus: ^1.8.2
+  whisper_cpp_flutter_plus: 0.5.1
 
 dev_dependencies:
   flutter_test:
