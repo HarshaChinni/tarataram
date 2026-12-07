@@ -26,6 +26,25 @@ flutter test integration_test/device_smoke_test.dart -d <device-id>
 
 The device suite opens the Telugu cookbook, verifies the screen stays awake while cooking, runs the bundled text recognizer on a generated recipe image, and plays a WAV voice-memory fixture. File handoff between phones and microphone permissions merit device checks before distribution.
 
+### Local simulator review
+
+Before opening a pull request that changes the mobile app, launch the branch on an iOS simulator or Android emulator and exercise the changed behavior. Run the device tests relevant to the change. Use seed or test data and review screenshots of the key states for any visible change.
+
+```sh
+flutter devices
+flutter run -d <simulator-id>
+```
+
+Capture screenshots from another terminal with the command for your simulator or emulator. Give each state a descriptive filename.
+
+```sh
+mkdir -p build/pr-evidence
+xcrun simctl io <ios-simulator-id> screenshot build/pr-evidence/ios-changed-state.png
+adb -s <android-emulator-id> exec-out screencap -p > build/pr-evidence/android-changed-state.png
+```
+
+Record the device, OS, scenarios, and outcomes in the pull request and attach or link the reviewed screenshots.
+
 ## Review
 
 See [the product vision](PRODUCT_VISION.md) and [the parallel implementation plan](IMPLEMENTATION_PLAN.md). The implementation plan records branch ownership, draft decisions, and remaining verification.
