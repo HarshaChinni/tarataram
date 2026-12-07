@@ -282,8 +282,8 @@ class _ShareRecipesPageState extends State<ShareRecipesPage> {
       if (mounted) {
         _message(
           context,
-          'Could not export. Try a smaller selection or exclude voice recordings.',
-          'పంపలేకపోయాం. తక్కువ వంటకాలను ఎంచుకోండి లేదా స్వర రికార్డులు తీసివేయండి.',
+          'Could not export. Try a smaller selection or exclude photos and recordings.',
+          'పంపలేకపోయాం. తక్కువ వంటకాలను ఎంచుకోండి లేదా ఫోటోలు, స్వర రికార్డులను మినహాయించండి.',
         );
       }
     } finally {
@@ -365,7 +365,11 @@ class _ShareRecipesPageState extends State<ShareRecipesPage> {
             value: _voice,
             onChanged: _busy ? null : (value) => setState(() => _voice = value),
             title: Text(
-              tr(context, 'Include voice memories', 'స్వర జ్ఞాపకాలు చేర్చండి'),
+              tr(
+                context,
+                'Include photos and voice memories',
+                'ఫోటోలు, స్వర జ్ఞాపకాలు చేర్చండి',
+              ),
             ),
             subtitle: Text(
               tr(context, 'Snapshot only', 'తరతరం ఫైల్‌కు మాత్రమే'),
