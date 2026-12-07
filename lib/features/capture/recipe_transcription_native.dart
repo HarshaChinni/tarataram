@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
 import 'recipe_transcription.dart';
+import 'recipe_whisper_native.dart';
 
 const _small = WhisperModelDescriptor(
   id: 'small-q5_1',
@@ -51,7 +52,7 @@ Future<String> transcribe(
     throw const RecipeTranscriptionException(RecipeTranscriptionFailure.busy);
   }
   _working = true;
-  WhisperEngine? engine;
+  RecipeWhisperEngine? engine;
   try {
     onStage?.call(RecipeTranscriptionStage.preparing);
     final samples = await _decode(path);
@@ -73,14 +74,11 @@ Future<String> transcribe(
         Platform.isIOS &&
         await _audioInput.invokeMethod<bool>('isSimulator') == true;
     // The simulated Metal device cannot map all of Whisper's model tensors.
-    final config = WhisperConfig(
-      backend: isSimulator ? WhisperBackend.cpu : WhisperBackend.automatic,
-    );
     var useTelugu = language == RecipeSpeechLanguage.telugu;
     if (!useTelugu) {
       final model = await _model(_small, onStage);
       onStage?.call(RecipeTranscriptionStage.transcribing);
-      engine = await WhisperEngine.load(model, config: config);
+      engine = await RecipeWhisperEngine.load(model, cpuOnly: isSimulator);
       if (language == RecipeSpeechLanguage.automatic) {
         final start = regions.first.$1;
         final probe = Float32List.sublistView(
@@ -88,16 +86,11 @@ Future<String> transcribe(
           start,
           math.min(regions.last.$2, start + 18 * _sampleRate),
         );
-        final result = await engine
-            .transcribe(
-              probe,
-              options: const TranscribeOptions(
-                language: 'auto',
-                detectLanguage: true,
-                tokenTimestamps: false,
-              ),
-            )
-            .result;
+        final result = await engine.transcribe(
+          probe,
+          language: 'auto',
+          detectLanguage: true,
+        );
         useTelugu = result.language != 'en';
       }
     }
@@ -108,22 +101,14 @@ Future<String> transcribe(
       engine = null;
       final model = await _model(_telugu, onStage);
       onStage?.call(RecipeTranscriptionStage.transcribing);
-      engine = await WhisperEngine.load(model, config: config);
+      engine = await RecipeWhisperEngine.load(model, cpuOnly: isSimulator);
       text = await _transcribeTelugu(engine, samples, regions);
     } else {
-      final result = await engine!
-          .transcribe(
-            samples,
-            options: TranscribeOptions(
-              language: 'en',
-              tokenTimestamps: false,
-              suppressNonSpeechTokens: true,
-              enableVad: true,
-              vadModelPath: vad,
-              vadSpeechPadMs: 150,
-            ),
-          )
-          .result;
+      final result = await engine!.transcribe(
+        samples,
+        language: 'en',
+        vadModelPath: vad,
+      );
       text = result.text.trim();
     }
     if (text.isEmpty) {
@@ -243,7 +228,7 @@ List<(int, int)> _speechRegions(Float32List samples, String vadPath) {
 }
 
 Future<String> _transcribeTelugu(
-  WhisperEngine engine,
+  RecipeWhisperEngine engine,
   Float32List samples,
   List<(int, int)> regions,
 ) async {
@@ -260,18 +245,11 @@ Future<String> _transcribeTelugu(
     final end = regions[last].$2;
     first = last + 1;
     if (end <= start) continue;
-    final result = await engine
-        .transcribe(
-          Float32List.sublistView(samples, start, end),
-          options: const TranscribeOptions(
-            language: 'te',
-            tokenTimestamps: false,
-            noTimestamps: true,
-            suppressNonSpeechTokens: true,
-            temperatureIncrement: 0,
-          ),
-        )
-        .result;
+    final result = await engine.transcribe(
+      Float32List.sublistView(samples, start, end),
+      language: 'te',
+      noTimestamps: true,
+    );
     final text = result.text.trim();
     if (text.isNotEmpty) excerpts.add(text);
   }
