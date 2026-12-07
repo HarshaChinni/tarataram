@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,13 +28,13 @@ void main() {
         'Family lemon rice\nIngredients:\n2 cups cooked rice\n1 lemon\nSteps:\nMix lemon juice into cooked rice.',
       );
       await tester.pump(const Duration(seconds: 1));
-      print('CHECKPOINT manual_keyboard');
+      debugPrint('CHECKPOINT manual_keyboard');
       await Future<void>.delayed(const Duration(seconds: 4));
       await tap(tester, find.text('Review draft'));
       if (find.text('Open editor').evaluate().isNotEmpty) {
         await tap(tester, find.text('Open editor'));
       }
-      print('CHECKPOINT manual_editor');
+      debugPrint('CHECKPOINT manual_editor');
       await Future<void>.delayed(const Duration(seconds: 3));
       expect(find.text('Save recipe'), findsOneWidget);
       await tap(tester, find.text('Save recipe'));
@@ -71,7 +72,7 @@ void main() {
       }
     }
     expect(find.text('Save recipe'), findsOneWidget);
-    print('CHECKPOINT web_editor');
+    debugPrint('CHECKPOINT web_editor');
     await Future<void>.delayed(const Duration(seconds: 3));
     await tap(tester, find.text('Save recipe'));
     expect(store.recipes.last.ingredients, isNotEmpty);
