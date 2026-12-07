@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/painting.dart';
-import 'package:flutter/widgets.dart' show SizedBox, ValueKey;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Image, SizedBox, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tarataram/core/store.dart';
@@ -46,32 +47,56 @@ void main() {
   ) async {
     final directory = await Directory.systemTemp.createTemp('tarataram-ocr-');
     try {
-      final picture = ui.PictureRecorder();
-      final canvas = ui.Canvas(picture);
-      canvas.drawColor(const Color(0xffffffff), ui.BlendMode.src);
-      final title = TextPainter(
-        text: const TextSpan(
-          text: 'Tomato Rice\nIngredients\n2 cups of rice\n3 tomatoes\nCook for 5 minutes',
-          style: TextStyle(color: Color(0xff000000), fontSize: 44, height: 1.5),
-        ),
-        textDirection: ui.TextDirection.ltr,
-      )..layout(maxWidth: 900);
-      title.paint(canvas, const Offset(40, 35));
-      title.dispose();
-      final recording = picture.endRecording();
-      final rendered = await recording.toImage(1000, 470);
-      recording.dispose();
-      final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
-      rendered.dispose();
-      final file = await File('${directory.path}/recipe.png')
-          .writeAsBytes(bytes!.buffer.asUint8List());
+      final file = await _recipePhotoFixture(directory);
       final recognized = await recognizeRecipePhoto(file.path);
-      expect(recognized.toLowerCase(), contains('tomato rice'));
+      expect(recognized.toLowerCase(), contains('garden tomato rice'));
       expect(recognized.toLowerCase(), contains('cook for 5 minutes'));
     } finally {
       await directory.delete(recursive: true);
     }
   });
+
+  testWidgets('iOS photo capture saves recognized fields and keeps the image', (
+    tester,
+  ) async {
+    final directory = await Directory.systemTemp.createTemp('tarataram-photo-');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = await _recipePhotoFixture(directory);
+    final store = await CookbookStore.open();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const pickerChannel =
+        'dev.flutter.pigeon.image_picker_ios.ImagePickerApi.pickImage';
+    // Return the fixture at the Photos picker boundary and run real Vision OCR.
+    messenger.setMockMessageHandler(
+      pickerChannel,
+      (_) async => const StandardMessageCodec().encodeMessage([file.path]),
+    );
+    addTearDown(() => messenger.setMockMessageHandler(pickerChannel, null));
+
+    await tester.pumpWidget(TarataramApp(store: store));
+    await tester.pumpAndSettle();
+    for (final label in ['Add recipe', 'Photo', 'Choose photo']) {
+      await _tap(tester, label);
+    }
+    expect(find.text('Photo attached'), findsOneWidget);
+    await _tap(tester, 'Review draft');
+    expect(find.text('Garden Tomato Rice'), findsOneWidget);
+    expect(find.text('rice'), findsWidgets);
+    expect(find.text('Cook for 5 minutes.'), findsOneWidget);
+    await _tap(tester, 'Save recipe');
+    await _tap(tester, 'View recipe photo');
+    expect(find.byType(Image), findsOneWidget);
+
+    final reopened = await CookbookStore.open();
+    final recipe = reopened.recipes.lastWhere(
+      (recipe) => recipe.name == 'Garden Tomato Rice',
+    );
+    expect(recipe.servings, 3);
+    expect(recipe.ingredients.first.amount, 2);
+    expect(recipe.steps.last.seconds, 300);
+    expect(recipe.photo?.readBytes(), await file.readAsBytes());
+  }, skip: !Platform.isIOS);
 
   testWidgets('native player can play an attached WAV voice memory', (
     tester,
@@ -90,4 +115,33 @@ void main() {
       await player.dispose();
     }
   });
+}
+
+Future<File> _recipePhotoFixture(Directory directory) async {
+  final picture = ui.PictureRecorder();
+  final canvas = ui.Canvas(picture);
+  canvas.drawColor(const Color(0xffffffff), ui.BlendMode.src);
+  final text = TextPainter(
+    text: const TextSpan(
+      text: 'Garden Tomato Rice\nServings: 3\nIngredients:\n2 cups of rice\n3 tomatoes\nSteps:\n1. Chop the tomatoes.\n2. Cook for 5 minutes.',
+      style: TextStyle(color: Color(0xff000000), fontSize: 44, height: 1.5),
+    ),
+    textDirection: ui.TextDirection.ltr,
+  )..layout(maxWidth: 900);
+  text.paint(canvas, const Offset(40, 35));
+  text.dispose();
+  final recording = picture.endRecording();
+  final rendered = await recording.toImage(1000, 620);
+  recording.dispose();
+  final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
+  rendered.dispose();
+  return File('${directory.path}/recipe.png')
+      .writeAsBytes(bytes!.buffer.asUint8List());
+}
+
+Future<void> _tap(WidgetTester tester, String label) async {
+  final target = find.text(label);
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
 }
