@@ -39,7 +39,7 @@ final _measurement = RegExp(
   r'^(?:(?:(\d+)\s+)?(\d+)\s*[/⁄]\s*(\d+)|(?:(\d+)\s*)?([¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])|(\d+(?:\.\d+)?))',
 );
 final _unit = RegExp(
-  r'^(fluid ounces?|cups?|c\.|tablespoons?|tbsp\.?|tbs\.?|teaspoons?|tsp\.?|millilit(?:ers?|res?)|ml|lit(?:ers?|res?)|l|kilograms?|kg|grams?|g|ounces?|oz|pounds?|lbs?\.?|pinche?s?|handfuls?|కప్పులు?|టీస్పూన్(?:లు)?|టేబుల్\s*స్పూన్(?:లు)?|గ్రాములు?|మి\.లీ\.)\s+(?:of\s+)?(.+)$',
+  r'^(fluid ounces?|cups?|c\.|tablespoons?|tbsp\.?|tbs\.?|teaspoons?|tsp\.?|millilit(?:ers?|res?)|ml|lit(?:ers?|res?)|l|kilograms?|kg|grams?|g|ounces?|oz|pounds?|lbs?\.?|pinche?s?|handfuls?|కప్పు(?:లు)?|టీస్పూన్(?:లు)?|టేబుల్\s*స్పూన్(?:లు)?|గ్రాము(?:లు)?|మి\.లీ\.)\s+(?:of\s+)?(.+)$',
   caseSensitive: false,
 );
 
@@ -450,7 +450,7 @@ RecipeStep parseStepLine(String text) {
     }
   }
   final duration = RegExp(
-    r'(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|సెకన్లు?|నిమిషాలు?|గంటలు?)',
+    r'(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|సెకను(?:లు)?|సెకన్లు|నిమిష(?:ం|ాలు)|గంట(?:లు)?)',
   ).firstMatch(lower);
   final time = int.tryParse(duration?[1] ?? '');
   final timeUnit = duration?[2] ?? '';
@@ -459,7 +459,7 @@ RecipeStep parseStepLine(String text) {
       : timeUnit.startsWith('m') || timeUnit.startsWith('నిమిష')
       ? 60
       : 1;
-  final whistles = RegExp(r'(\d+)\s*(?:whistles?|విజిల్స్?|ఈలలు?)')
+  final whistles = RegExp(r'(\d+)\s*(?:whistles?|విజిల్(?:స్)?|ఈల(?:లు)?)')
       .firstMatch(lower);
   final count = int.tryParse(whistles?[1] ?? '');
   if (count != null && vessel.isEmpty) vessel = 'pressure cooker';
