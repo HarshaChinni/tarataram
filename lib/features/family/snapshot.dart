@@ -18,8 +18,8 @@ class SnapshotRecipe {
   final List<CookSession> sessions;
   final List<RecipeActivity> activity;
 
-  Json toJson() => {
-    'recipe': recipe.toJson(),
+  Json toJson({bool includePhoto = true}) => {
+    'recipe': recipe.toJson(includePhoto: includePhoto),
     if (sessions.isNotEmpty)
       'reflections': sessions.map((item) => item.toJson()).toList(),
     if (activity.isNotEmpty)
@@ -78,7 +78,9 @@ Uint8List encodeSnapshot(
       jsonEncode({
         'format': 'tarataram',
         'version': 1,
-        'recipes': entries.map((entry) => entry.toJson()).toList(),
+        'recipes': entries
+            .map((entry) => entry.toJson(includePhoto: includeMemories))
+            .toList(),
       }),
     ),
   );

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 enum IngredientRole { tempering, masalaBase, main, finish, garnish }
 
 enum MealSlot { breakfast, lunch, dinner, snack }
@@ -108,6 +111,30 @@ class VoiceMemory {
   };
 }
 
+class RecipePhoto {
+  RecipePhoto.fromBytes(Uint8List bytes) : data = base64Encode(bytes) {
+    if (bytes.isEmpty || bytes.length > maxBytes) {
+      throw const FormatException('Invalid recipe photo size.');
+    }
+  }
+
+  RecipePhoto.fromJson(Json json) : data = json['data'] as String {
+    if (data.isEmpty || data.length > ((maxBytes + 2) ~/ 3) * 4) {
+      throw const FormatException('Invalid recipe photo size.');
+    }
+    if (base64Decode(data).length > maxBytes) {
+      throw const FormatException('Invalid recipe photo size.');
+    }
+  }
+
+  static const maxBytes = 4 * 1024 * 1024;
+
+  final String data;
+  Uint8List readBytes() => base64Decode(data);
+
+  Json toJson() => {'data': data};
+}
+
 class Recipe {
   const Recipe({
     required this.id,
@@ -122,6 +149,7 @@ class Recipe {
     this.ingredients = const [],
     this.steps = const [],
     this.memories = const [],
+    this.photo,
   });
 
   factory Recipe.fromJson(Json json) => Recipe(
@@ -139,6 +167,11 @@ class Recipe {
     ),
     steps: List.unmodifiable(_items(json, 'steps', RecipeStep.fromJson)),
     memories: List.unmodifiable(_items(json, 'memories', VoiceMemory.fromJson)),
+    photo: switch (json['photo']) {
+      null => null,
+      final Json value => RecipePhoto.fromJson(value),
+      _ => throw const FormatException('Invalid recipe photo.'),
+    },
   );
 
   final String id;
@@ -153,6 +186,7 @@ class Recipe {
   final List<Ingredient> ingredients;
   final List<RecipeStep> steps;
   final List<VoiceMemory> memories;
+  final RecipePhoto? photo;
 
   Recipe copyWith({
     String? id,
@@ -167,6 +201,7 @@ class Recipe {
     List<Ingredient>? ingredients,
     List<RecipeStep>? steps,
     List<VoiceMemory>? memories,
+    RecipePhoto? photo,
   }) => Recipe(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -180,9 +215,10 @@ class Recipe {
     ingredients: List.unmodifiable(ingredients ?? this.ingredients),
     steps: List.unmodifiable(steps ?? this.steps),
     memories: List.unmodifiable(memories ?? this.memories),
+    photo: photo ?? this.photo,
   );
 
-  Json toJson() => {
+  Json toJson({bool includePhoto = true}) => {
     'id': id,
     'name': name,
     'teluguName': teluguName,
@@ -195,6 +231,7 @@ class Recipe {
     'ingredients': ingredients.map((item) => item.toJson()).toList(),
     'steps': steps.map((item) => item.toJson()).toList(),
     'memories': memories.map((item) => item.toJson()).toList(),
+    if (includePhoto && photo != null) 'photo': photo!.toJson(),
   };
 }
 

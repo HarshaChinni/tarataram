@@ -1,11 +1,47 @@
 import Flutter
 import UIKit
+import Vision
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    SnapshotInbox.shared.connect(engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    SnapshotInbox.shared.connect(messenger)
+    RecipePhotoRecognition.connect(messenger)
+  }
+}
+
+private enum RecipePhotoRecognition {
+  static func connect(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "tarataram/recipe_photo", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "recognize" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let path = call.arguments as? String, !path.isEmpty else {
+        result(FlutterError(code: "photo_unreadable", message: nil, details: nil))
+        return
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.automaticallyDetectsLanguage = true
+        do {
+          let handler = VNImageRequestHandler(url: URL(fileURLWithPath: path))
+          try handler.perform([request])
+          let lines = (request.results ?? [])
+            .sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+            .compactMap { $0.topCandidates(1).first?.string }
+          DispatchQueue.main.async { result(lines.joined(separator: "\n")) }
+        } catch {
+          DispatchQueue.main.async {
+            result(FlutterError(code: "photo_unreadable", message: nil, details: nil))
+          }
+        }
+      }
+    }
   }
 }
 

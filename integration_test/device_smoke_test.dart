@@ -6,9 +6,9 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' show SizedBox, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tarataram/core/store.dart';
+import 'package:tarataram/features/capture/recipe_photo_ocr.dart';
 import 'package:tarataram/features/cookbook/voice_memories.dart';
 import 'package:tarataram/main.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -45,7 +45,6 @@ void main() {
     tester,
   ) async {
     final directory = await Directory.systemTemp.createTemp('tarataram-ocr-');
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
       final picture = ui.PictureRecorder();
       final canvas = ui.Canvas(picture);
@@ -66,13 +65,10 @@ void main() {
       rendered.dispose();
       final file = await File('${directory.path}/recipe.png')
           .writeAsBytes(bytes!.buffer.asUint8List());
-      final recognized = await recognizer.processImage(
-        InputImage.fromFilePath(file.path),
-      );
-      expect(recognized.text.toLowerCase(), contains('tomato rice'));
-      expect(recognized.text.toLowerCase(), contains('cook for 5 minutes'));
+      final recognized = await recognizeRecipePhoto(file.path);
+      expect(recognized.toLowerCase(), contains('tomato rice'));
+      expect(recognized.toLowerCase(), contains('cook for 5 minutes'));
     } finally {
-      await recognizer.close();
       await directory.delete(recursive: true);
     }
   });

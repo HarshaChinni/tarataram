@@ -15,6 +15,7 @@ void main() {
     final recipe = await store.saveRecipe(
       original.copyWith(
         lovedBy: ['Sravi'],
+        photo: RecipePhoto.fromBytes(base64Decode('AQID')),
         memories: [
           VoiceMemory(
             id: 'memory',
@@ -34,6 +35,7 @@ void main() {
     final defaults = decodeSnapshot(encodeSnapshot(store, [recipe])).single;
     expect(defaults.recipe.lovedBy, isEmpty);
     expect(defaults.recipe.memories, isEmpty);
+    expect(defaults.recipe.photo, isNull);
     expect(defaults.sessions, isEmpty);
     expect(defaults.activity, isEmpty);
 
@@ -48,6 +50,7 @@ void main() {
     ).single;
     expect(shared.recipe.lovedBy, ['Sravi']);
     expect(shared.recipe.memories.single.title, 'My voice');
+    expect(shared.recipe.photo?.readBytes(), [1, 2, 3]);
     expect(shared.sessions.single.cookName, 'Harsha');
     expect(shared.sessions.single.reminders, ['Use less water.']);
   });
