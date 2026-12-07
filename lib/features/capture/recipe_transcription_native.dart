@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audio_decoder/audio_decoder.dart';
@@ -16,6 +17,19 @@ const _small = WhisperModelDescriptor(
       'https://huggingface.co/ggerganov/whisper.cpp/resolve/'
       '5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin',
   sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb',
+  approximateBytes: 190085487,
+  languageScope: WhisperModelLanguageScope.multilingual,
+  purpose: WhisperModelPurpose.transcription,
+);
+
+// Speech Lab, IIT Madras's Telugu Whisper small, quantized by Ukta.
+const _telugu = WhisperModelDescriptor(
+  id: 'telugu-small-q5_1',
+  fileName: 'ggml-te-small.bin',
+  url:
+      'https://huggingface.co/ukta-app/indic-whisper-ggml/resolve/'
+      'a3d637b81797a1d680e6933b71058ac9e00681fd/ggml-te-small.bin',
+  sha256: '47369abd7ee13b624606b762a860a42d7cbea8f320e3c4553954d1fea748d49e',
   approximateBytes: 190085487,
   languageScope: WhisperModelLanguageScope.multilingual,
   purpose: WhisperModelPurpose.transcription,
@@ -47,36 +61,71 @@ Future<String> transcribe(
       );
     }
 
-    final (model, vad) = await _models(onStage);
-    onStage?.call(RecipeTranscriptionStage.transcribing);
+    final vad = await _model(WhisperModelCatalog.sileroVad, onStage);
+    final regions = await Isolate.run(() => _speechRegions(samples, vad));
+    if (regions.isEmpty) {
+      throw const RecipeTranscriptionException(
+        RecipeTranscriptionFailure.noSpeech,
+      );
+    }
+
     final isSimulator =
         Platform.isIOS &&
         await _audioInput.invokeMethod<bool>('isSimulator') == true;
     // The simulated Metal device cannot map all of Whisper's model tensors.
-    engine = await WhisperEngine.load(
-      model,
-      config: WhisperConfig(
-        backend: isSimulator ? WhisperBackend.cpu : WhisperBackend.automatic,
-      ),
+    final config = WhisperConfig(
+      backend: isSimulator ? WhisperBackend.cpu : WhisperBackend.automatic,
     );
-    final result = await engine
-        .transcribe(
+    var useTelugu = language == RecipeSpeechLanguage.telugu;
+    if (!useTelugu) {
+      final model = await _model(_small, onStage);
+      onStage?.call(RecipeTranscriptionStage.transcribing);
+      engine = await WhisperEngine.load(model, config: config);
+      if (language == RecipeSpeechLanguage.automatic) {
+        final start = regions.first.$1;
+        final probe = Float32List.sublistView(
           samples,
-          options: TranscribeOptions(
-            language: switch (language) {
-              RecipeSpeechLanguage.automatic => 'auto',
-              RecipeSpeechLanguage.english => 'en',
-              RecipeSpeechLanguage.telugu => 'te',
-            },
-            tokenTimestamps: false,
-            suppressNonSpeechTokens: true,
-            enableVad: true,
-            vadModelPath: vad,
-            vadSpeechPadMs: 150,
-          ),
-        )
-        .result;
-    final text = result.text.trim();
+          start,
+          math.min(regions.last.$2, start + 18 * _sampleRate),
+        );
+        final result = await engine
+            .transcribe(
+              probe,
+              options: const TranscribeOptions(
+                language: 'auto',
+                detectLanguage: true,
+                tokenTimestamps: false,
+              ),
+            )
+            .result;
+        useTelugu = result.language != 'en';
+      }
+    }
+
+    final String text;
+    if (useTelugu) {
+      engine?.dispose();
+      engine = null;
+      final model = await _model(_telugu, onStage);
+      onStage?.call(RecipeTranscriptionStage.transcribing);
+      engine = await WhisperEngine.load(model, config: config);
+      text = await _transcribeTelugu(engine, samples, regions);
+    } else {
+      final result = await engine!
+          .transcribe(
+            samples,
+            options: TranscribeOptions(
+              language: 'en',
+              tokenTimestamps: false,
+              suppressNonSpeechTokens: true,
+              enableVad: true,
+              vadModelPath: vad,
+              vadSpeechPadMs: 150,
+            ),
+          )
+          .result;
+      text = result.text.trim();
+    }
     if (text.isEmpty) {
       throw const RecipeTranscriptionException(
         RecipeTranscriptionFailure.noSpeech,
@@ -162,44 +211,102 @@ Future<(num, num, num)> _audioInfo(String path) async {
   return (info.duration.inMilliseconds, info.sampleRate, info.channels);
 }
 
-Future<(String, String)> _models(
+// Use pauses to keep Telugu decoding windows within its token budget.
+List<(int, int)> _speechRegions(Float32List samples, String vadPath) {
+  final detector = WhisperVad.load(vadPath, useGpu: false);
+  try {
+    final regions = detector.segments(
+      samples,
+      threshold: 0.35,
+      minSilenceMs: 180,
+      maxSpeechSeconds: 8,
+      speechPadMs: 130,
+    );
+    return [
+      for (final region in regions)
+        (
+          (region.start.inMilliseconds * _sampleRate ~/ 1000).clamp(
+            0,
+            samples.length,
+          ),
+          (region.end.inMilliseconds * _sampleRate ~/ 1000).clamp(
+            0,
+            samples.length,
+          ),
+        ),
+    ];
+  } finally {
+    detector.dispose();
+  }
+}
+
+Future<String> _transcribeTelugu(
+  WhisperEngine engine,
+  Float32List samples,
+  List<(int, int)> regions,
+) async {
+  const window = 9 * _sampleRate;
+  final excerpts = <String>[];
+  var first = 0;
+  while (first < regions.length) {
+    var last = first;
+    final start = regions[first].$1;
+    while (last + 1 < regions.length &&
+        regions[last + 1].$2 - start <= window) {
+      last++;
+    }
+    final end = regions[last].$2;
+    first = last + 1;
+    if (end <= start) continue;
+    final result = await engine
+        .transcribe(
+          Float32List.sublistView(samples, start, end),
+          options: const TranscribeOptions(
+            language: 'te',
+            tokenTimestamps: false,
+            noTimestamps: true,
+            suppressNonSpeechTokens: true,
+            temperatureIncrement: 0,
+          ),
+        )
+        .result;
+    final text = result.text.trim();
+    if (text.isNotEmpty) excerpts.add(text);
+  }
+  return excerpts.join(' ');
+}
+
+Future<String> _model(
+  WhisperModelDescriptor model,
   void Function(RecipeTranscriptionStage)? onStage,
 ) async {
   WhisperModelManager? manager;
   try {
     final cache = await getApplicationCacheDirectory();
-    manager = WhisperModelManager(
-      storageDirectory: Directory('${cache.path}/recipe_speech_models'),
-    );
-    final models = [_small, WhisperModelCatalog.sileroVad];
-    final paths = <String>[];
-    var downloading = false;
-    for (final model in models) {
-      File? file;
-      try {
-        file = await manager.findCatalogModel(model);
-      } on FormatException {
-        await manager.delete(model.fileName);
-      }
-      if (file == null) {
-        if (!downloading) {
-          downloading = true;
-          onStage?.call(RecipeTranscriptionStage.downloading);
-        }
-        await manager
-            .downloadCatalogModel(model)
-            .timeout(const Duration(seconds: 45))
-            .drain<void>();
-        file = await manager.find(model.fileName);
-      }
-      if (file == null) {
-        throw const RecipeTranscriptionException(
-          RecipeTranscriptionFailure.modelDownload,
-        );
-      }
-      paths.add(file.path);
+    final directory = Directory('${cache.path}/recipe_speech_models');
+    manager = WhisperModelManager(storageDirectory: directory);
+    File? file;
+    try {
+      file = await manager.findCatalogModel(model);
+    } on FormatException {
+      await manager.delete(model.fileName);
     }
-    return (paths.first, paths.last);
+    if (file == null) {
+      onStage?.call(RecipeTranscriptionStage.downloading);
+      final partial = File('${directory.path}/${model.fileName}.part');
+      // A complete partial file can be left behind if the process exits
+      // before checksum verification. Its resume range would be past EOF.
+      if (await partial.exists() &&
+          await partial.length() >= model.approximateBytes) {
+        await partial.delete();
+      }
+      await manager
+          .downloadCatalogModel(model)
+          .timeout(const Duration(seconds: 45))
+          .drain<void>();
+      file = await manager.find(model.fileName);
+    }
+    return file!.path;
   } catch (_) {
     throw const RecipeTranscriptionException(
       RecipeTranscriptionFailure.modelDownload,
