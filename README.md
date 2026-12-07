@@ -14,7 +14,7 @@ flutter run -d <device-id>
 
 For an iPhone simulator, install Xcode and an iOS runtime, then open Simulator from Xcode or run `open -a Simulator`. For Android, start an emulator with a recent Google APIs system image or connect a phone.
 
-`flutter run -d web-server` provides a local interface preview. It uses browser storage. Mobile camera recognition and public recipe links use native services. On-device dictation depends on the device’s supported languages and downloaded speech models. The bundled photo text recognizer reads English and other Latin-script text.
+`flutter run -d web-server` provides a local interface preview. It uses browser storage. Mobile camera recognition and public recipe links use native services. On-device dictation depends on the device’s supported languages and downloaded speech models. Photo capture reads English recipe text on-device using Apple Vision on iOS and ML Kit on Android. The photo stays attached to the saved recipe.
 
 In Add Recipe, **Dictate** and **Audio file** can transcribe English and Telugu on iOS and Android. The first transcription downloads about 190 MB of model files. Later transcriptions can run offline while the model remains on the device. Choose English, Telugu, or automatic language detection. Review the editable draft before saving. To import a recording someone sent, save it to Files or Downloads and choose it in **Audio file**. The original recording stays with the saved recipe under Voice memories. Audio files can be up to 12 MB and 15 minutes long.
 

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tarataram/core/models.dart';
 import 'package:tarataram/core/ui.dart';
@@ -10,6 +9,7 @@ import 'package:tarataram/core/ui.dart';
 import 'capture_parser.dart';
 import 'recipe_audio.dart';
 import 'recipe_dictation.dart';
+import 'recipe_photo_ocr.dart';
 import 'recipe_speech_labels.dart';
 import 'recipe_transcription.dart';
 import 'recipe_url.dart';
@@ -35,6 +35,7 @@ class _CapturePageState extends State<CapturePage> {
   String? _signature;
   String? _id;
   String? _error;
+  RecipePhoto? _photo;
   bool _busy = false;
   bool _dictating = false;
   bool _sourceIsSpoken = false;
@@ -43,13 +44,6 @@ class _CapturePageState extends State<CapturePage> {
   bool _audioNeedsTranscript = false;
 
   bool get _locked => _busy || _dictating;
-
-  bool get _hasLocalOcr =>
-      !kIsWeb &&
-      {
-        TargetPlatform.iOS,
-        TargetPlatform.android,
-      }.contains(defaultTargetPlatform);
 
   @override
   void initState() {
@@ -94,7 +88,7 @@ class _CapturePageState extends State<CapturePage> {
 
   Future<void> _selectPhoto(ImageSource source) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (!_hasLocalOcr) {
+    if (!supportsRecipePhotoOcr) {
       setState(
         () => _error = _t(
           'On-device photo reading is available in the mobile app. You can paste the text here.',
@@ -131,30 +125,37 @@ class _CapturePageState extends State<CapturePage> {
   }
 
   Future<void> _recognize(XFile photo) async {
-    final recognizer = TextRecognizer();
-    try {
-      final result = await recognizer.processImage(
-        InputImage.fromFilePath(photo.path),
+    final size = await photo.length();
+    if (!mounted) return;
+    if (size > RecipePhoto.maxBytes) {
+      setState(
+        () => _error = _t(
+          'Choose a photo up to 4 MB.',
+          '4 MB వరకు ఉన్న ఫోటోను ఎంచుకోండి.',
+        ),
       );
-      if (!mounted) return;
-      final content = result.text.trim();
-      if (content.isEmpty) {
-        setState(
-          () => _error = _t(
-            'No text was found in that photo. Try brighter lighting or enter the recipe text.',
-            'ఆ ఫోటోలో వచనం కనిపించలేదు. ఎక్కువ వెలుతురులో ప్రయత్నించండి లేదా వంటకాన్ని రాయండి.',
-          ),
-        );
-        return;
-      }
-
-      final previous = _source.text.trimRight();
-      _source.text = previous.isEmpty ? content : '$previous\n\n$content';
-      _source.selection = TextSelection.collapsed(offset: _source.text.length);
-      setState(() => _error = null);
-    } finally {
-      await recognizer.close();
+      return;
     }
+    final attachment = RecipePhoto.fromBytes(await photo.readAsBytes());
+    if (!mounted) return;
+    setState(() => _photo = attachment);
+
+    final content = (await recognizeRecipePhoto(photo.path)).trim();
+    if (!mounted) return;
+    if (content.isEmpty) {
+      setState(
+        () => _error = _t(
+          'Photo attached. Enter the recipe text to continue.',
+          'ఫోటో జోడించబడింది. కొనసాగడానికి వంటకం వచనాన్ని నమోదు చేయండి.',
+        ),
+      );
+      return;
+    }
+
+    final previous = _source.text.trimRight();
+    _source.text = previous.isEmpty ? content : '$previous\n\n$content';
+    _source.selection = TextSelection.collapsed(offset: _source.text.length);
+    setState(() => _error = null);
   }
 
   void _clear() {
@@ -330,6 +331,7 @@ class _CapturePageState extends State<CapturePage> {
       if (_audio case final audio?) {
         draft = draft.copyWith(memories: [...draft.memories, audio.memory]);
       }
+      if (!fromWeb && _photo != null) draft = draft.copyWith(photo: _photo);
 
       if (draft.name.isEmpty ||
           draft.ingredients.isEmpty ||
@@ -499,8 +501,8 @@ class _CapturePageState extends State<CapturePage> {
             if (_mode == _Mode.photo) ...[
               Text(
                 _t(
-                  'Take or choose a photo of an English recipe. Text is read on this device and added below.',
-                  'ఆంగ్ల వంటకం ఫోటో తీయండి లేదా ఎంచుకోండి. వచనం ఈ పరికరంలో చదివి కింద చేరుతుంది.',
+                  'Take or choose a photo of an English recipe. The photo stays with the recipe and recognized text appears below.',
+                  'ఆంగ్ల వంటకం ఫోటో తీయండి లేదా ఎంచుకోండి. ఫోటో వంటకంతో పాటు ఉంటుంది, గుర్తించిన వచనం కింద కనిపిస్తుంది.',
                 ),
               ),
               const SizedBox(height: 8),
@@ -525,6 +527,28 @@ class _CapturePageState extends State<CapturePage> {
                 ],
               ),
               const SizedBox(height: 16),
+            ],
+            if (!modeIsWeb && _photo != null) ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InputChip(
+                  avatar: const Icon(Icons.photo_outlined),
+                  label: Text(
+                    tr(context, 'Photo attached', 'ఫోటో జోడించబడింది'),
+                  ),
+                  deleteButtonTooltipMessage: _t(
+                    'Remove photo',
+                    'ఫోటో తొలగించండి',
+                  ),
+                  onDeleted: _locked
+                      ? null
+                      : () => setState(() {
+                          _photo = null;
+                          _error = null;
+                        }),
+                ),
+              ),
+              const SizedBox(height: 8),
             ],
             if (_mode == _Mode.voice) ...[
               Text(
@@ -701,7 +725,7 @@ class _CapturePageState extends State<CapturePage> {
                   onPressed:
                       _locked ||
                           (value.text.trim().isEmpty &&
-                              (modeIsWeb || _audio == null))
+                              (modeIsWeb || (_audio == null && _photo == null)))
                       ? null
                       : _review,
                   icon: _busy

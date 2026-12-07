@@ -120,6 +120,16 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     otherName: otherName,
                   ),
                   const SizedBox(height: 20),
+                  if (recipe.photo case final photo?) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => _viewPhoto(context, photo),
+                      icon: const Icon(Icons.photo_outlined),
+                      label: Text(
+                        tr(context, 'View recipe photo', 'వంటకం ఫోటో చూడండి'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   _RecipeSection(
                     title: tr(context, 'Ingredients', 'పదార్థాలు'),
                     child: Column(
@@ -309,6 +319,38 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
           ),
         );
       },
+    );
+  }
+
+  void _viewPhoto(BuildContext context, RecipePhoto photo) {
+    final bytes = photo.readBytes();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: Text(tr(context, 'Recipe photo', 'వంటకం ఫోటో')),
+          ),
+          body: SafeArea(
+            child: InteractiveViewer(
+              maxScale: 5,
+              child: Center(
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  semanticLabel: tr(context, 'Recipe photo', 'వంటకం ఫోటో'),
+                  errorBuilder: (context, _, _) => Text(
+                    tr(
+                      context,
+                      'Could not display the photo.',
+                      'ఫోటోను చూపలేకపోయాము.',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

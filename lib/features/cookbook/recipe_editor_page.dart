@@ -475,6 +475,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                   .toList(),
               steps: _steps.map((item) => item.toStep()).toList(),
               memories: current?.memories ?? widget.draft.memories,
+              photo: current?.photo,
             );
       final saved = await widget.store.saveRecipe(recipe);
       if (mounted) Navigator.pop(context, saved);
