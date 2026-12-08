@@ -1,7 +1,7 @@
 name: tarataram
 description: A private, local-first bilingual family cookbook.
 publish_to: 'none'
-version: 0.3.0+5
+version: 0.3.1+6
 
 environment:
   sdk: ^3.14.2

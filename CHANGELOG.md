@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+### English
+
+- Recipe details now match the cookbook's warm colors in light and dark mode.
+
+### తెలుగు
+
+- వంటకం వివరాల రంగులు ఇప్పుడు లైట్, డార్క్ మోడ్‌లలో కుటుంబ వంటల పుస్తకానికి సరిపోతాయి.
+
 ## 0.3.0
 
 ### English
