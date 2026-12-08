@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+### English
+
+- Find ingredients, steps, family memories, and cooking history in their own sections, with your reminders and Start cooking close at hand.
+- Add or edit reflections from recipe history and bring notes into your next cook.
+
+### తెలుగు
+
+- పదార్థాలు, వంట దశలు, కుటుంబ జ్ఞాపకాలు, వంట చరిత్రను వేర్వేరు విభాగాల్లో చూడండి. గత సూచనలు చూసి వంటను సులభంగా మొదలుపెట్టండి.
+- వంట చరిత్రలో అనుభవాలను జోడించండి లేదా మార్చండి. ఆ సూచనలు తర్వాతి వంటలో కనిపిస్తాయి.
+
 ## 0.2.0
 
 ### English
