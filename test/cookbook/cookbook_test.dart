@@ -192,6 +192,41 @@ void main() {
     },
   );
 
+  testWidgets(
+    'detail tabs expose recipe sections and preserve cooking action',
+    (tester) async {
+      final store = CookbookStore.memory();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(
+        _host(
+          RecipeDetailPage(
+            store: store,
+            recipeId: 'seed-rice',
+            onCook: (_) {},
+            onShare: (_) {},
+            onEdit: (_) {},
+          ),
+        ),
+      );
+      expect(find.text('Nutrition preview'), findsOneWidget);
+      expect(find.text('గుర్తుందా?'), findsOneWidget);
+      for (final (tab, content) in [
+        ('Steps', 'Steps'),
+        ('Memories', 'Voice memories'),
+        ('History', 'Recipe activity'),
+      ]) {
+        await tester.tap(find.widgetWithText(ChoiceChip, tab));
+        await tester.pumpAndSettle();
+        expect(find.text(content), findsWidgets);
+        expect(find.byKey(const Key('start-recipe-cook')), findsOneWidget);
+      }
+      await store.setChildMode(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Add reflection'), findsNothing);
+      expect(find.byTooltip('Edit recipe'), findsNothing);
+    },
+  );
+
   testWidgets('recipe detail adds and edits reflections without cooking', (
     tester,
   ) async {
@@ -212,6 +247,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.widgetWithText(ChoiceChip, 'History'));
+    await tester.pumpAndSettle();
     final add = find.text('Add reflection');
     await tester.ensureVisible(add);
     await tester.tap(add);
