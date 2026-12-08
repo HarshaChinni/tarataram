@@ -92,298 +92,267 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
             );
         final activity = widget.store.activityFor(recipe.id);
 
-        final baseTheme = Theme.of(context);
-        final dark = baseTheme.brightness == Brightness.dark;
-        final colors = baseTheme.colorScheme.copyWith(
-          primary: dark ? const Color(0xffbcdeac) : const Color(0xff28543e),
-          onPrimary: dark ? const Color(0xff173323) : Colors.white,
-          primaryContainer: dark
-              ? const Color(0xff304838)
-              : const Color(0xffe5eedf),
-          onPrimaryContainer: dark
-              ? const Color(0xffe3f1df)
-              : const Color(0xff193728),
-          secondaryContainer: dark
-              ? const Color(0xff374737)
-              : const Color(0xffe5ecd9),
-          onSecondaryContainer: dark
-              ? const Color(0xffe1efdc)
-              : const Color(0xff253b2b),
-        );
-        return Theme(
-          data: baseTheme.copyWith(colorScheme: colors),
-          child: Scaffold(
-            appBar: AppBar(
-              actions: [
-                if (!child)
-                  IconButton(
-                    tooltip: tr(context, 'Edit recipe', 'వంటకాన్ని మార్చండి'),
-                    onPressed: () => widget.onEdit(recipe),
-                    icon: const Icon(Icons.edit_outlined),
+        return Scaffold(
+          appBar: AppBar(
+            actions: [
+              if (!child)
+                IconButton(
+                  tooltip: tr(context, 'Edit recipe', 'వంటకాన్ని మార్చండి'),
+                  onPressed: () => widget.onEdit(recipe),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              if (!child)
+                IconButton(
+                  tooltip: tr(context, 'Share recipe', 'వంటకాన్ని పంచుకోండి'),
+                  onPressed: () => widget.onShare(recipe),
+                  icon: const Icon(Icons.ios_share_rounded),
+                ),
+              const SizedBox(width: 8),
+            ],
+          ),
+          body: SingleChildScrollView(
+            child: CookbookWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _RecipeHeading(
+                    recipe: recipe,
+                    name: name,
+                    otherName: otherName,
                   ),
-                if (!child)
-                  IconButton(
-                    tooltip: tr(context, 'Share recipe', 'వంటకాన్ని పంచుకోండి'),
-                    onPressed: () => widget.onShare(recipe),
-                    icon: const Icon(Icons.ios_share_rounded),
-                  ),
-                const SizedBox(width: 8),
-              ],
-            ),
-            body: SingleChildScrollView(
-              child: CookbookWidth(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _RecipeHeading(
-                      recipe: recipe,
-                      name: name,
-                      otherName: otherName,
-                    ),
-                    const SizedBox(height: 20),
-                    if (recipe.photo case final photo?) ...[
-                      OutlinedButton.icon(
-                        onPressed: () => _viewPhoto(context, photo),
-                        icon: const Icon(Icons.photo_outlined),
-                        label: Text(
-                          tr(context, 'View recipe photo', 'వంటకం ఫోటో చూడండి'),
-                        ),
+                  const SizedBox(height: 20),
+                  if (recipe.photo case final photo?) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => _viewPhoto(context, photo),
+                      icon: const Icon(Icons.photo_outlined),
+                      label: Text(
+                        tr(context, 'View recipe photo', 'వంటకం ఫోటో చూడండి'),
                       ),
-                      const SizedBox(height: 12),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  _ReminderCard(
+                    reminders: widget.store.remindersFor(recipe.id),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final (index, label) in [
+                        tr(context, 'Ingredients', 'పదార్థాలు'),
+                        tr(context, 'Steps', 'దశలు'),
+                        tr(context, 'Memories', 'జ్ఞాపకాలు'),
+                        tr(context, 'History', 'చరిత్ర'),
+                      ].indexed)
+                        ChoiceChip(
+                          label: Text(label),
+                          showCheckmark: false,
+                          selected: _tab == index,
+                          onSelected: (_) => setState(() => _tab = index),
+                        ),
                     ],
-                    _ReminderCard(
-                      reminders: widget.store.remindersFor(recipe.id),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final (index, label) in [
-                          tr(context, 'Ingredients', 'పదార్థాలు'),
-                          tr(context, 'Steps', 'దశలు'),
-                          tr(context, 'Memories', 'జ్ఞాపకాలు'),
-                          tr(context, 'History', 'చరిత్ర'),
-                        ].indexed)
-                          ChoiceChip(
-                            label: Text(label),
-                            showCheckmark: false,
-                            selected: _tab == index,
-                            onSelected: (_) => setState(() => _tab = index),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_tab == 0)
+                    _RecipeSection(
+                      title: tr(context, 'Ingredients', 'పదార్థాలు'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _ServingControl(
+                            servings: servings,
+                            onChange: (change) => setState(() {
+                              final current = (recipe.servings + _servingDelta)
+                                  .clamp(1, 99);
+                              _servingDelta =
+                                  (current + change).clamp(1, 99) -
+                                  recipe.servings;
+                            }),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (_tab == 0)
-                      _RecipeSection(
-                        title: tr(context, 'Ingredients', 'పదార్థాలు'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _ServingControl(
-                              servings: servings,
-                              onChange: (change) => setState(() {
-                                final current =
-                                    (recipe.servings + _servingDelta).clamp(
-                                      1,
-                                      99,
-                                    );
-                                _servingDelta =
-                                    (current + change).clamp(1, 99) -
-                                    recipe.servings;
-                              }),
-                            ),
-                            const SizedBox(height: 16),
-                            if (recipe.ingredients.isEmpty)
-                              Text(
-                                tr(
-                                  context,
-                                  'No ingredients added.',
-                                  'పదార్థాలు జోడించలేదు.',
-                                ),
-                              ),
-                            for (final role in IngredientRole.values)
-                              if (recipe.ingredients.any(
-                                (item) => item.role == role,
-                              ))
-                                _IngredientGroup(
-                                  role: role,
-                                  ingredients: recipe.ingredients.where(
-                                    (item) => item.role == role,
-                                  ),
-                                  scale:
-                                      servings / recipe.servings.clamp(1, 999),
-                                ),
-                          ],
-                        ),
-                      ),
-                    if (_tab == 0) _NutritionCard(recipe: recipe),
-                    if (_tab == 1)
-                      _RecipeSection(
-                        title: tr(context, 'Steps', 'దశలు'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (recipe.steps.isEmpty)
-                              Text(
-                                tr(
-                                  context,
-                                  'No steps added.',
-                                  'దశలు జోడించలేదు.',
-                                ),
-                              ),
-                            for (final (index, step) in recipe.steps.indexed)
-                              _StepCard(index: index + 1, step: step),
-                          ],
-                        ),
-                      ),
-                    if (_tab == 2)
-                      _RecipeSection(
-                        title: tr(context, 'Memories', 'కుటుంబ జ్ఞాపకాలు'),
-                        color: Theme.of(context).colorScheme.tertiaryContainer
-                            .withValues(alpha: .52),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
+                          const SizedBox(height: 16),
+                          if (recipe.ingredients.isEmpty)
                             Text(
-                              tr(context, 'Voice memories', 'స్వర జ్ఞాపకాలు'),
-                              style: Theme.of(context).textTheme.titleSmall,
+                              tr(
+                                context,
+                                'No ingredients added.',
+                                'పదార్థాలు జోడించలేదు.',
+                              ),
                             ),
-                            const SizedBox(height: 6),
-                            VoiceMemories(store: widget.store, recipe: recipe),
-                            const SizedBox(height: 16),
+                          for (final role in IngredientRole.values)
+                            if (recipe.ingredients.any(
+                              (item) => item.role == role,
+                            ))
+                              _IngredientGroup(
+                                role: role,
+                                ingredients: recipe.ingredients.where(
+                                  (item) => item.role == role,
+                                ),
+                                scale: servings / recipe.servings.clamp(1, 999),
+                              ),
+                        ],
+                      ),
+                    ),
+                  if (_tab == 0) _NutritionCard(recipe: recipe),
+                  if (_tab == 1)
+                    _RecipeSection(
+                      title: tr(context, 'Steps', 'దశలు'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (recipe.steps.isEmpty)
+                            Text(
+                              tr(
+                                context,
+                                'No steps added.',
+                                'దశలు జోడించలేదు.',
+                              ),
+                            ),
+                          for (final (index, step) in recipe.steps.indexed)
+                            _StepCard(index: index + 1, step: step),
+                        ],
+                      ),
+                    ),
+                  if (_tab == 2)
+                    _RecipeSection(
+                      title: tr(context, 'Memories', 'కుటుంబ జ్ఞాపకాలు'),
+                      color: Theme.of(context).colorScheme.tertiaryContainer
+                          .withValues(alpha: .52),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            tr(context, 'Voice memories', 'స్వర జ్ఞాపకాలు'),
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          VoiceMemories(store: widget.store, recipe: recipe),
+                          const SizedBox(height: 16),
+                          _MemoryNote(
+                            title: tr(
+                              context,
+                              'The story behind this recipe',
+                              'ఈ వంటకం వెనుక కథ',
+                            ),
+                            value: recipe.story.trim().isEmpty
+                                ? tr(
+                                    context,
+                                    'No story added yet.',
+                                    'ఇంకా కథ జోడించలేదు.',
+                                  )
+                                : recipe.story,
+                          ),
+                          if (recipe.notes.trim().isNotEmpty)
                             _MemoryNote(
                               title: tr(
                                 context,
-                                'The story behind this recipe',
-                                'ఈ వంటకం వెనుక కథ',
+                                'Heirloom notes',
+                                'పారంపర్య గమనికలు',
                               ),
-                              value: recipe.story.trim().isEmpty
-                                  ? tr(
-                                      context,
-                                      'No story added yet.',
-                                      'ఇంకా కథ జోడించలేదు.',
-                                    )
-                                  : recipe.story,
+                              value: recipe.notes,
                             ),
-                            if (recipe.notes.trim().isNotEmpty)
-                              _MemoryNote(
-                                title: tr(
-                                  context,
-                                  'Heirloom notes',
-                                  'పారంపర్య గమనికలు',
-                                ),
-                                value: recipe.notes,
+                          if (recipe.lovedBy.isNotEmpty)
+                            _MemoryNote(
+                              title: tr(
+                                context,
+                                'Who loves this?',
+                                'ఇది ఎవరికి ఇష్టం?',
                               ),
-                            if (recipe.lovedBy.isNotEmpty)
-                              _MemoryNote(
-                                title: tr(
-                                  context,
-                                  'Who loves this?',
-                                  'ఇది ఎవరికి ఇష్టం?',
-                                ),
-                                value: recipe.lovedBy.join(', '),
-                              ),
-                          ],
-                        ),
+                              value: recipe.lovedBy.join(', '),
+                            ),
+                        ],
                       ),
-                    if (_tab == 3)
-                      _RecipeSection(
-                        title: tr(context, 'Reflections', 'వంట అనుభవాలు'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (sessions.isEmpty)
-                              Text(
-                                tr(
-                                  context,
-                                  'No reflections yet.',
-                                  'ఇంకా వంట అనుభవాలు లేవు.',
-                                ),
+                    ),
+                  if (_tab == 3)
+                    _RecipeSection(
+                      title: tr(context, 'Reflections', 'వంట అనుభవాలు'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (sessions.isEmpty)
+                            Text(
+                              tr(
+                                context,
+                                'No reflections yet.',
+                                'ఇంకా వంట అనుభవాలు లేవు.',
                               ),
-                            if (!child)
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: TextButton.icon(
-                                  onPressed: () => _openReflection(context),
-                                  icon: const Icon(Icons.add),
-                                  label: Text(
-                                    tr(
-                                      context,
-                                      'Add reflection',
-                                      'వంట అనుభవాన్ని జోడించండి',
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            for (final session in sessions)
-                              _ReflectionEntry(
-                                session: session,
-                                onEdit: child
-                                    ? null
-                                    : () => _openReflection(
-                                        context,
-                                        session: session,
-                                      ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (_tab == 3)
-                      _RecipeSection(
-                        title: tr(context, 'Recipe activity', 'వంటక చరిత్ర'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (activity.isEmpty)
-                              Text(
-                                tr(
-                                  context,
-                                  'No activity yet.',
-                                  'ఇంకా చరిత్ర లేదు.',
-                                ),
-                              ),
-                            for (final entry in activity)
-                              ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.history_rounded),
-                                title: Text(
-                                  _activityLabel(context, entry.action),
-                                ),
-                                subtitle: Text(
-                                  _dateAndCook(
+                            ),
+                          if (!child)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: () => _openReflection(context),
+                                icon: const Icon(Icons.add),
+                                label: Text(
+                                  tr(
                                     context,
-                                    entry.at,
-                                    entry.cookName,
+                                    'Add reflection',
+                                    'వంట అనుభవాన్ని జోడించండి',
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                          for (final session in sessions)
+                            _ReflectionEntry(
+                              session: session,
+                              onEdit: child
+                                  ? null
+                                  : () => _openReflection(
+                                      context,
+                                      session: session,
+                                    ),
+                            ),
+                        ],
                       ),
-                    const SizedBox(height: 14),
-                  ],
-                ),
+                    ),
+                  if (_tab == 3)
+                    _RecipeSection(
+                      title: tr(context, 'Recipe activity', 'వంటక చరిత్ర'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (activity.isEmpty)
+                            Text(
+                              tr(
+                                context,
+                                'No activity yet.',
+                                'ఇంకా చరిత్ర లేదు.',
+                              ),
+                            ),
+                          for (final entry in activity)
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.history_rounded),
+                              title: Text(
+                                _activityLabel(context, entry.action),
+                              ),
+                              subtitle: Text(
+                                _dateAndCook(context, entry.at, entry.cookName),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                ],
               ),
             ),
-            bottomNavigationBar: SafeArea(
-              minimum: const EdgeInsets.only(top: 8, bottom: 12),
-              child: CookbookWidth(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    key: const Key('start-recipe-cook'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 54),
-                    ),
-                    onPressed: recipe.steps.isEmpty
-                        ? null
-                        : () => widget.onCook(recipe),
-                    icon: const Icon(Icons.restaurant_rounded),
-                    label: Text(
-                      tr(context, 'Start cooking', 'వంట మొదలుపెట్టండి'),
-                    ),
+          ),
+          bottomNavigationBar: SafeArea(
+            minimum: const EdgeInsets.only(top: 8, bottom: 12),
+            child: CookbookWidth(
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('start-recipe-cook'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
+                  onPressed: recipe.steps.isEmpty
+                      ? null
+                      : () => widget.onCook(recipe),
+                  icon: const Icon(Icons.restaurant_rounded),
+                  label: Text(
+                    tr(context, 'Start cooking', 'వంట మొదలుపెట్టండి'),
                   ),
                 ),
               ),
@@ -483,10 +452,10 @@ class _RecipeHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = theme.colorScheme.onPrimaryContainer;
+    final ink = theme.colorScheme.onTertiaryContainer;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
+        color: theme.colorScheme.tertiaryContainer,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Padding(
