@@ -167,6 +167,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                         ].indexed)
                           ChoiceChip(
                             label: Text(label),
+                            showCheckmark: false,
                             selected: _tab == index,
                             onSelected: (_) => setState(() => _tab = index),
                           ),
